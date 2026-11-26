@@ -24,7 +24,7 @@
   <a href="https://github.com/ovumcy/ovumcy-web/commits/main"><img src="https://img.shields.io/github/last-commit/ovumcy/ovumcy-web" alt="Last Commit"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="https://pkg.go.dev/github.com/ovumcy/ovumcy-web"><img src="https://pkg.go.dev/badge/github.com/ovumcy/ovumcy-web.svg" alt="Go Reference"></a>
-  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27.1+-00ADD8?logo=go" alt="Go Version"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27.4+-00ADD8?logo=go" alt="Go Version"></a>
   <a href="https://github.com/ovumcy/ovumcy-web/actions/workflows/docker-image.yml"><img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker" alt="Docker"></a>
   <a href="https://github.com/ovumcy/ovumcy-web/blob/main/docs/self-hosted.md"><img src="https://img.shields.io/badge/Self--hosted-yes-2ea44f" alt="Self-hosted"></a>
   <a href="https://github.com/ovumcy/ovumcy-web#privacy-and-security"><img src="https://img.shields.io/badge/Telemetry-none-2ea44f" alt="No telemetry"></a>
@@ -324,7 +324,7 @@ For production-style setups:
 
 Requirements:
 
-- Go 1.27.1+
+- Go 1.27.4+
 - Node.js 22+
 
 ```bash
@@ -485,7 +485,7 @@ Notes:
 
   - `export` writes the owner's full record as indented JSON — every daily log, the symptom vocabulary as the owner defined it, and the cycle-start dates. It goes to stdout, or to `--out <path>`, which is created with mode `0600` because the payload is intimate health data. Auth material (password/recovery hashes, webhook endpoints) is never included. Its `schema` tag is `ovumcy-export/v1`.
   - `summary` aggregates one owner's daily logs over a `--days 7|30|90` window (default `30`) — adherence, symptom tallies, best/worst mood days and the longest logging streak — as a human table on stdout, or as JSON with `--json` (`ovumcy-summary/v1`).
-  - `trends` correlates one owner's symptoms and logged moods with the four cycle phases (menstrual, follicular, ovulation, luteal) over the full log history, using the same completed-cycle phase contexts the stats page uses. `--tz` is an IANA name (default `UTC`) and decides which calendar day a log falls on; `--json` emits `ovumcy-trends/v1`.
+  - `trends` correlates one owner's symptoms and logged moods with the four cycle phases (menstrual, follicular, ovulation, luteal) over the full log history, using the same completed-cycle phase contexts the stats page uses. `--tz` is an IANA name (default `UTC`) and decides which calendar day a log falls on; `--json` emits `ovumcy-trends/v1`. Both halves are counted over whatever completed cycles the owner has, with no pattern minimum: a phase showing `total_days` 0 in the JSON — or no numbers beside its name in the table — recorded neither a symptom nor a mood in those cycles, so it is an empty phase, not a withheld one.
   - `predict` projects one owner's next cycle window — next period start, ovulation date and fertile range — by reusing the dashboard's derivation (`services.BuildCycleStatsFromLogs`), so the CLI cannot drift from what the dashboard shows for the same account at the same instant. It prints where the owner stands today and the cycle basis the projection rests on (completed cycles, median, predicted cycle and period lengths, luteal phase). While a pregnancy pause is active the projection is suppressed and it says so; with no cycle history it says nothing can be projected yet; and the output always carries the projection disclaimer (*these dates are projections from past cycles, not guarantees*) — in the table and in the JSON `disclaimer` field alike. `--json` emits `ovumcy-predict/v1`. [docs/cycle-prediction.md](docs/cycle-prediction.md) describes that math in full.
 - Treat CLI usage as operator-only access. It is intended for local shell access on the instance, not for browser or remote public administration.
 

@@ -57,3 +57,29 @@ func (handler *Handler) GetCycleHistory(c fiber.Ctx) error {
 
 	return c.JSON(newCycleHistoryResponse(entries))
 }
+
+// GetCycleHistorySummary publishes the aggregate reading of the owner's
+// completed cycles: count, typical and extreme lengths, the variation band and
+// its regularity label, the share of cycles with a confirmed BBT ovulation, the
+// trend of the last few cycles and the most recent completed cycle's date.
+//
+// It is derived from GetCycleHistory's own entry set through the pure
+// services.SummarizeCycleHistory fold, so the summary can never describe a
+// different set of cycles than /api/v1/stats/cycles lists. An empty history is
+// cycle_count 0 with null aggregates and an empty trend array, with 200 — the
+// same "empty is an answer, not an error" posture as the per-cycle endpoint.
+func (handler *Handler) GetCycleHistorySummary(c fiber.Ctx) error {
+	user, ok := currentUser(c)
+	if !ok {
+		return handler.respondMappedError(c, unauthorizedErrorSpec())
+	}
+
+	location := handler.requestLocation(c)
+	now := time.Now().In(location)
+	summary, err := handler.statsService.BuildCycleHistorySummary(c.Context(), user, now, location)
+	if err != nil {
+		return handler.respondMappedError(c, statsFetchErrorSpec())
+	}
+
+	return c.JSON(newCycleHistorySummaryResponse(summary))
+}

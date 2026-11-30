@@ -2,9 +2,26 @@
 
 ## Scope and method
 
-This document classifies the fork-only commits carried by our fork (`ouryuk/ovumcy-web`, the `origin` remote in this checkout) that are not part of canonical upstream (`ovumcy/ovumcy-web`), i.e. the delta a `git log --oneline origin/main..fork/main` sync would surface.
+This document classifies the fork-only commits carried by our fork (`ouryuk/ovumcy-web`) that are not part of canonical upstream (`ovumcy/ovumcy-web`), i.e. the delta a `git log --oneline origin/main..fork/main` sync would surface.
 
-No `fork/main` ref exists in this checkout and `origin` points at the fork itself, so the range `origin/main..fork/main` cannot be resolved literally here. Instead the fork-only delta is identified by authorship: every commit on the fork's main whose author is the fork operator (`ouryuk`, `Randy Frutos` / `rlcisum@gmail.com`, or `pi-agent`), as distinct from canonical upstream's author `terraincognita07`/`terraincognita`. That yields **42 fork-only commits** (see the table below), spanning 2026-11-03 through 2026-11-25.
+### Remote layout
+
+Two remotes carry the two sides of the comparison. In this checkout `origin` is the canonical upstream and `fork` is ouryuk's fork:
+
+| Remote | URL | Tracking ref | Role |
+|--------|-----|--------------|------|
+| `origin` | https://github.com/ovumcy/ovumcy-web | `origin/main` | canonical upstream |
+| `fork` | git@github.com:ouryuk/ovumcy-web.git | `fork/main` → `c48dd68c` | this fork |
+
+`fork/main` exists and resolves to `c48dd68c` ("fix(deps): Go 1.27.4, golang.org/x/net v0.63.0 (#5)"), the tip of the fork's `main`. The fork-only delta is therefore resolvable literally, with no authorship workaround:
+
+```sh
+git log --oneline origin/main..fork/main
+```
+
+That range is exactly the **42 fork-only commits** in the table below, spanning 2026-11-03 through 2026-11-25. Authorship agrees with it: every one of the 42 is authored by the fork operator (`ouryuk`, `Randy Frutos` / `rlcisum@gmail.com`, or `pi-agent`), as distinct from canonical upstream's author `terraincognita07`/`terraincognita` — the range and the author filter select the same set.
+
+Remote *names* are per-clone git configuration, not repository content: run `git remote -v` before using any range or drift check below, and substitute the local names for the ones in the table. In a clone created from the fork first, the two URLs sit under the opposite names (`origin` = the fork, `upstream` = canonical upstream) and the same range is spelled `upstream/main..origin/main`; the URLs, not the names, define the roles.
 
 No commit listed here is reverted or rewritten; nothing changed in the last 30 days is touched by this document. It classifies only.
 
@@ -69,4 +86,21 @@ Each commit is classed as:
 
 ## Monthly sync policy
 
-Once a month, run `scripts/upstream-sync.sh --dry-run` against the fork checkout: it fetches the `upstream` remote (canonical `ovumcy/ovumcy-web`), reports ahead/behind commit counts and the `git merge-tree` conflict surface, and exits non-zero when drift exceeds the configured threshold (`UPSTREAM_SYNC_DRIFT_THRESHOLD`, default 25 commits) or when merges would conflict. Because it only fetches and reports—never merging or pushing—a failed run is a signal, not a state change. Review the `contribute` commits for upstreaming, re-verify `keep-local` items still apply against the new upstream base, then land a small sync PR (never a force-push) so the fork stays rebased on upstream without losing its local deltas.
+Once a month, run the read-only drift check against the fork checkout: it fetches the remote that carries canonical upstream, reports ahead/behind commit counts and the `git merge-tree` conflict surface, and exits non-zero when drift exceeds the configured threshold (`UPSTREAM_SYNC_DRIFT_THRESHOLD`, default 25 commits) or when merges would conflict. Because it only fetches and reports—never merging or pushing—a failed run is a signal, not a state change.
+
+**Name the upstream remote explicitly.** The script defaults to the remote `upstream`, which is *not* configured in this checkout; with no such remote it prints `no 'upstream' remote configured; nothing to check` and exits **0** — a green run that checked nothing. Point it at canonical upstream explicitly:
+
+```sh
+scripts/upstream-sync.sh --dry-run --upstream origin            # origin = canonical upstream
+UPSTREAM_SYNC_REMOTE=origin scripts/upstream-sync.sh --dry-run   # same, via the env var
+```
+
+Or configure the default remote once, so the bare `--dry-run` form does the right thing:
+
+```sh
+git remote add upstream https://github.com/ovumcy/ovumcy-web
+```
+
+Either way, read the `upstream remote : <name>` line in the script's own output before trusting the drift numbers, and run the check on the fork's `main`: it compares the local branch (`--branch`, default `main`) against `refs/remotes/<remote>/main`.
+
+Review the `contribute` commits for upstreaming, re-verify `keep-local` items still apply against the new upstream base, then land a small sync PR (never a force-push) so the fork stays rebased on upstream without losing its local deltas.

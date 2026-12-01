@@ -145,11 +145,12 @@ this host).
 
 ## Next steps
 
-1. **Render the list on `/stats`.** Add a "cycle history" section to
-   `internal/templates/stats.html`, fed by the same
-   `BuildCycleHistory` result. The API exists so the page and external clients
-   cannot drift on the per-cycle definition. This is explicitly out of scope for
-   the prototype.
+1. **Render the list on `/stats`.** — shipped (2026-12-01). The section lives
+   in `internal/templates/stats.html`, fed by the same `BuildCycleHistory`
+   result through the same published DTO the endpoint serves, so the page
+   prints the endpoint's own fields rather than a second derivation of them.
+   The API exists so the page and external clients cannot drift on the
+   per-cycle definition.
 2. **Per-cycle CSV export.** Add a CSV variant of the history (one row per
    cycle) for journals and clinician hand-off, reusing the DTO fields rather
    than re-deriving them.

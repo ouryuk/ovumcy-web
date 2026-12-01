@@ -180,6 +180,17 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		return nil, err
 	}
 
+	// The page reads the SAME builder the endpoint reads, so the two surfaces
+	// cannot drift on the per-cycle definition: the shipped cycle-history DTO
+	// is what the page prints, field for field. It costs one more read of the
+	// account's own two-year log window — the price of one definition instead
+	// of two.
+	history, err := handler.statsService.BuildCycleHistory(ctx, user, now, location)
+	if err != nil {
+		return nil, err
+	}
+	historyRows := statsCycleHistoryRows(newCycleHistoryResponse(history))
+
 	cycleChartSummary := buildStatsCycleChartSummary(messages, viewData)
 	bbtChartSummary := buildStatsBBTChartSummary(messages, viewData.CurrentCycleBBTChart)
 
@@ -221,6 +232,8 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		"BBTChartData":                        mapStatsBBTChartData(viewData.CurrentCycleBBTChart, messages),
 		"BBTChartPoints":                      viewData.CurrentCycleBBTChart.Points,
 		"CycleRibbon":                         viewData.CycleRibbon,
+		"CycleHistory":                        historyRows,
+		"HasCycleHistory":                     len(historyRows) > 0,
 		"PhaseMoodInsights":                   viewData.PhaseMoodInsights,
 		"PhaseSymptomInsights":                viewData.PhaseSymptomInsights,
 		"Statements":                          viewData.Statements,

@@ -1,60 +1,30 @@
-# Task report: `ovumcy predict` — a read-only next-cycle-window CLI
+# Task report: cycle history on the Insights page
 
-## Why
+**Branch:** `agent/enhance-ovumcy-cycle-history-page-20261201-0433` (off `main`, clean tree)
 
-The dashboard, the calendar feed and the webhook notify pass already project each owner's next
-period start, ovulation date and fertile window — but only behind a login. The repo's recent
-scout additions (summary, trends, export) built a shell-side, read-only family of operator
-commands, and the one analytics gap left open was exactly the suggestion in the scout brief:
-a **predictive next-cycle window** was still missing. An operator (or a monitoring script) had
-no way to answer "what is this account's projected window as of today?" without opening the
-browser app or reverse-engineering the derivation. There is no roadmap/TODO naming an unstarted
-item, so this gap is taken as the prototype, in the same style as `feat-cli-trends-phase-analytics`.
+## Feature improved
 
-## What
+The **cycle-history capability shipped on 2026-11-08** (`GET /api/v1/stats/cycles` + `StatsService.BuildCycleHistory` + the `CycleHistoryEntryResponse` DTO: start date, end date, length in days, ovulation date, confirmed/estimated flag; oldest first; `200 []` when empty; running cycle excluded).
 
-- New read-only CLI subcommand: `ovumcy predict <email> [--id <id>] [--tz <IANA name>] [--json]`.
-- Human table, or a versioned `ovumcy-predict/v1` JSON document, reporting:
-  - where the owner stands today: cycle day, phase, fertility status, pregnancy pause;
-  - the **basis** the projection was computed from — completed cycles, average/median/predicted
-    cycle length, predicted period length, personalised luteal phase — so an operator can judge
-    how much to trust the numbers (twenty observed cycles are not an onboarding default);
-  - the projection: last period start, next period start, ovulation date (+ `ovulation_exact`
-    clamp flag), six-day fertile window;
-  - the projection disclaimer in every rendering — script and human can never disagree about it.
-- Explicit degradation: a pregnancy pause prints "predictions are suppressed"; an owner with no
-  cycle history prints "nothing can be projected yet" instead of an empty document.
+The endpoint published what each completed cycle was, but only to a client that knew the endpoint existed. **Next step 1 of the proposal (`docs/proposals/cycle-history-api.md`) is now closed: the Insights page (`/stats`) renders that same list**, so the page and the API print one shared per-cycle definition instead of two derivations that could drift.
 
-## How
+## What changed
 
-- `internal/cli/predict.go` — argument parsing mirrors `trends.go` exactly (same email/id
-  vocabulary via `resolveOperatorUser`, same `--flag value` / `--flag=value` forms, single usage
-  string). All numbers come from the existing `services.BuildCycleStatsFromLogs` — the exact
-  derivation the dashboard uses — so the CLI cannot drift from what the owner sees. The full
-  `models.User` row is re-fetched because the luteal/baseline pass consumes the onboarding
-  fields the operator summary does not carry.
-- Date rendering uses `CalendarDayKey` semantics (value's own calendar components): the baseline
-  anchors carry request-location wall clocks, and a `UTC()` conversion would shift the printed
-  day by one for non-UTC `--tz` — caught by the `Europe/Madrid` test.
-- `cmd/ovumcy/commands.go` — `predict` dispatch wired like `summary`/`trends` (database config
-  only; no secret is read; nothing is written).
-- Tests `internal/cli/predict_test.go`: seeded 28-day fixture pinned to 2026-03-27 (day 3 of a
-  live cycle) asserts the full JSON projection (next period 2026-04-22, ovulation 2026-04-07,
-  fertile window 2026-04-02→04-07, basis 3 cycles / median 28), the human table, `--id` +
-  `--tz` handling and the bad-arg contract, the no-history path, and pregnancy-pause
-  suppression. Clock pinning goes through the `predictNow` variable, mirroring `summaryNow`.
-- Changelog fragment `changelog.d/feat-cli-predict-next-cycle-window.md`.
-- Verified locally per CLAUDE.md: `gofmt -l` clean, `go vet ./cmd/... ./internal/... ./web/...`
-  clean, `go build ./...` clean; scoped tests run for the two touched packages
-  (`internal/cli` predict tests + full `cmd/ovumcy` suite) pass. Full Go suite is CI-gated
-  (ccb751bb). Internal `internal/cli/zz_idzero_test.go` left untouched.
+- **`internal/api/stats_cycle_history_page.go` (new)** — `statsCycleHistoryRow` and `statsCycleHistoryRows([]CycleHistoryEntryResponse)`, mapping the shipped DTO onto one row per completed cycle: start, end, length, ovulation day (the `*OvulationDate` string or ""), and one of `confirmed`/`estimated`/`none` paired with the catalogue key its wording comes from (`stats.cycle_history_ovulation_confirmed|estimated|unknown`).
+- **`internal/api/stats_page_helpers.go`** — `buildStatsPageData` calls `handler.statsService.BuildCycleHistory(ctx, user, now, location)` (same service builder the endpoint uses) after `BuildStatsPageViewData`, maps `newCycleHistoryResponse(history)` into rows, and adds `CycleHistory` + `HasCycleHistory` to the page data map — one extra read of the two-year log window, no schema change, no new endpoint, unchanged API response.
+- **`internal/templates/stats.html`** — a new `data-stats-cycle-history` section outside the insights block and immediately before the existing `data-stats-prediction-disclaimer`, gated `{{if and .IsOwner .HasCycleHistory}}`. Oldest first, each row printed with `data-stats-cycle-history-row/-start/-end/-length/-ovulation/-ovulation-state/-ovulation-label/-ovulation-flag` plus `data-stats-cycle-history-heading` and `data-stats-cycle-history-table`, using only committed bundle classes (`card p-4 sm:p-5 space-y-4 reveal chart-table-scroll chart-table chart-table-caption`). Zero completed cycles → no table; the existing empty state is untouched.
+- **Locales** — 10 new keys (`stats.cycle_history_title`, `_subtitle`, `_caption`, `_start`, `_end`, `_length`, `_ovulation`, `_ovulation_confirmed`, `_ovulation_estimated`, `_ovulation_unknown`) added to `en`, `de`, `es`, `fr`, `it`, `ru` after `stats.cycle_stack_truncated`; all six files parse and carry exactly the 10 keys (locale parity spec stays green).
+- **`internal/api/stats_cycle_history_page_test.go` (new)** — `TestStatsPageRendersTheShippedCycleHistory` (page rows match `fetchCycleHistory` field by field, oldest first, running cycle excluded), `TestStatsPageKeepsTheEmptyStateWithoutCompletedCycles` (empty state intact, no section/table), `TestStatsCycleHistoryRowsCarryTheShippedFlags` (all three mapper branches incl. the `default` branch for patch coverage). New hooks named as exact literals for `dom_attribute_consumers_test.go`.
+- **`docs/proposals/cycle-history-api.md`** — item 1 of “Next steps” marked shipped (2026-12-01), additive only; items 2 (per-cycle CSV export) and 3 (cycle-comparison view) untouched.
+- **`changelog.d/feat-stats-cycle-history.md`** — `### Added` fragment in the repo's voice.
+- **Untouched:** `internal/cli/zz_idzero_test.go`, anything changed in the last 30 days, the endpoint itself, its DTO, its contract tests.
 
-## Next steps
+## What this unlocks next
 
-- If the prototype is adopted, consider surfacing `IsIrregularCycleSpread` (already computed in
-  services) as a `cycle_basis.irregular` field so scripts can gate trust programmatically.
-- A `--days N` horizon (project N cycles forward via `appendPredictedCycles`-style stepping)
-  would extend this without any new derivation.
-- The summary/trends/predict commands share an argument-parsing shape now in three copies; a
-  shared `operatorTargetArgs` helper would be a small, safe follow-up refactor (deliberately not
-  done here — additive only).
+Items 2 and 3 of the same proposal:
+1. **Per-cycle CSV export** — reuse the DTO fields (start, end, length, ovulation day + flag) for a one-row-per-cycle CSV for journals and clinician hand-off.
+2. **Cycle-comparison view** — side-by-side length, ovulation day, period length, logged symptoms across completed cycles, using the same entries as the single source of truth.
+
+## Effort
+
+One worktree session: recon + the five shipped pieces already existed; this task adds the page, the mapping, six locale updates, four tests, the changelog fragment, the proposal marker, and this report. All layers (service → DTO → handler → template → catalogue → test) are wired; no stubs.

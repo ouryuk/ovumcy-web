@@ -533,6 +533,56 @@
     {{end}}
   {{end}}
 
+  {{if and .IsOwner .HasCycleHistory}}
+  {{/* The cycle history: the owner's completed cycles, one by one. It is the
+       SAME list GET /api/v1/stats/cycles publishes, read through the same
+       service builder, so the page and the API cannot drift on what a cycle
+       is. The rows carry the published fields as data attributes — start, end,
+       length, ovulation day and whether that day is confirmed or estimated —
+       so a reader (or a spec) compares the page against the endpoint field by
+       field. An owner with no completed cycle sees no table at all: the page
+       keeps the empty state it has always shown. */}}
+  <section class="card p-4 sm:p-5 space-y-4 reveal" data-stats-cycle-history>
+    <div>
+      <h2 class="journal-subtitle" data-stats-cycle-history-heading data-heading-key="stats.cycle_history_title">{{t .Messages "stats.cycle_history_title"}}</h2>
+      <p class="journal-muted mt-1 text-sm">{{t .Messages "stats.cycle_history_subtitle"}}</p>
+    </div>
+    <div class="chart-table-scroll">
+      <table class="chart-table" data-stats-cycle-history-table>
+        <caption class="chart-table-caption">{{t .Messages "stats.cycle_history_caption"}}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{t .Messages "stats.cycle_history_start"}}</th>
+            <th scope="col">{{t .Messages "stats.cycle_history_end"}}</th>
+            <th scope="col">{{t .Messages "stats.cycle_history_length"}}</th>
+            <th scope="col">{{t .Messages "stats.cycle_history_ovulation"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .CycleHistory}}
+          <tr
+            data-stats-cycle-history-row
+            data-stats-cycle-history-start="{{.StartDate}}"
+            data-stats-cycle-history-end="{{.EndDate}}"
+            data-stats-cycle-history-length="{{.Length}}"
+            data-stats-cycle-history-ovulation="{{.OvulationDate}}"
+            data-stats-cycle-history-ovulation-state="{{.OvulationState}}"
+            data-stats-cycle-history-ovulation-label="{{.OvulationLabelKey}}">
+            <th scope="row">{{.StartDate}}</th>
+            <td>{{.EndDate}}</td>
+            <td>{{.Length}} {{t $.Messages "common.days_short"}}</td>
+            <td>
+              {{.OvulationDate}}
+              <span class="journal-muted text-xs" data-stats-cycle-history-ovulation-flag>{{t $.Messages .OvulationLabelKey}}</span>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
   {{if .IsOwner}}
   <p class="journal-muted text-sm" data-stats-prediction-disclaimer>{{t .Messages "medical.disclaimer"}}</p>
   {{end}}

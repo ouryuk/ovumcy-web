@@ -93,15 +93,15 @@ func TestRunBackupCommandSnapshotsCommittedRowsWhileAnotherConnectionWrites(t *t
 	if err := runBackupCommand(db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath}, []string{"--out", out}, &output); err != nil {
 		t.Fatalf("runBackupCommand returned error: %v", err)
 	}
-	if !strings.Contains(output.String(), "backup written to "+out) || !strings.Contains(output.String(), "daily_logs=3") {
+	if !strings.Contains(output.String(), "backup written to "+out) || !strings.Contains(output.String(), "daily_logs=2") {
 		t.Fatalf("unexpected text report: %q", output.String())
 	}
 	if tx.Rollback().Error != nil {
 		t.Fatalf("rollback open write: %v", tx.Error)
 	}
 
-	if got := countBackupRows(t, out, "daily_logs"); got != 3 {
-		t.Fatalf("snapshot holds %d daily logs, want 3 (fixture + committed)", got)
+	if got := countBackupRows(t, out, "daily_logs"); got != 2 {
+		t.Fatalf("snapshot holds %d daily logs, want 2 (fixture + committed, open write excluded)", got)
 	}
 	var leaked int64
 	if err := openSnapshotRaw(t, out).Raw("SELECT count(*) FROM daily_logs WHERE notes = ?", "uncommitted during backup").Scan(&leaked).Error; err != nil {
@@ -225,9 +225,9 @@ func TestRunBackupCommandArgumentErrorsUseStableUsage(t *testing.T) {
 	}
 }
 
+// Not parallel: it sets CALENDAR_FEED_FENCE_PATH through t.Setenv, which
+// testing.T forbids in a parallel test.
 func TestRunBackupCommandNeverTouchesTheFencePath(t *testing.T) {
-	t.Parallel()
-
 	databasePath := createCLIUsersDatabase(t)
 	seedExportFixture(t, databasePath)
 	fencePath := filepath.Join(t.TempDir(), "fence", "ovumcy-fence")

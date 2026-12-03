@@ -22,6 +22,7 @@ func tryRunCLICommand() (bool, error) {
 		runRepair:           cli.RunRepairCommand,           // codecov:ignore -- main() composition-root wiring; this os.Args dispatch wrapper runs only in the binary (the handler is unit-tested via tryRunCLICommandWithHandlers with a stub)
 		runLinkOIDCIdentity: cli.RunLinkOIDCIdentityCommand, // codecov:ignore -- main() composition-root wiring; this os.Args dispatch wrapper runs only in the binary (the handler is unit-tested via tryRunCLICommandWithHandlers with a stub)
 		runExport:           cli.RunExportCommand,
+		runBackup:           cli.RunBackupCommand,
 		runSummary:          cli.RunSummaryCommand,
 		runTrends:           cli.RunTrendsCommand,
 		runPredict:          cli.RunPredictCommand,
@@ -38,6 +39,7 @@ type cliCommandHandlers struct {
 	runRepair           func(databaseConfig db.Config, args []string) error
 	runLinkOIDCIdentity func(databaseConfig db.Config, oidcConfig security.OIDCConfig, args []string) error
 	runExport           func(databaseConfig db.Config, args []string) error
+	runBackup           func(databaseConfig db.Config, args []string) error
 	runSummary          func(databaseConfig db.Config, args []string) error
 	runTrends           func(databaseConfig db.Config, args []string) error
 	runPredict          func(databaseConfig db.Config, args []string) error
@@ -67,6 +69,8 @@ func tryRunCLICommandWithHandlers(args []string, handlers cliCommandHandlers) (b
 		return handleLinkOIDCIdentityCommand(args, handlers)
 	case "export":
 		return handleExportCommand(args, handlers)
+	case "backup":
+		return handleBackupCommand(args, handlers)
 	case "summary":
 		return handleSummaryCommand(args, handlers)
 	case "trends":
@@ -215,6 +219,21 @@ func handleExportCommand(args []string, handlers cliCommandHandlers) (bool, erro
 		return true, fmt.Errorf("invalid database config: %w", err)
 	}
 	return true, handlers.runExport(databaseConfig, args[1:])
+}
+
+// handleBackupCommand dispatches `ovumcy backup`: a read-only, no-secret
+// consistent SQLite snapshot (VACUUM INTO) taken while the app keeps running.
+// Like `export`, it needs only the database config — nothing in the database
+// is written, and the fence volume is never opened.
+func handleBackupCommand(args []string, handlers cliCommandHandlers) (bool, error) {
+	if handlers.runBackup == nil {
+		return true, fmt.Errorf("backup handler is required")
+	}
+	databaseConfig, err := resolveDatabaseConfig()
+	if err != nil {
+		return true, fmt.Errorf("invalid database config: %w", err)
+	}
+	return true, handlers.runBackup(databaseConfig, args[1:])
 }
 
 // handleSummaryCommand dispatches `ovumcy summary`: a read-only, no-secret

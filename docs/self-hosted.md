@@ -365,6 +365,15 @@ The supported self-hosted backup contract is intentionally narrow:
 - Expect existing auth-related cookies to become invalid if you restore data with a different application secret.
 - The SQLite database runs in WAL mode, so the data volume can also hold `ovumcy.db-wal` and `ovumcy.db-shm` next to `ovumcy.db`. The whole-volume archive flow below captures all three together — necessary, but on a running instance not sufficient. `tar` reads the three files one after another, and a checkpoint landing between the read of `ovumcy.db` and the read of `ovumcy.db-wal` writes the WAL into the main database file *after* that file was read, then empties the WAL *before* it is read: the archive carries all three files and is still missing a commit that was in the database before the backup began. Stop the app before you archive the data volume — or take the archive from an atomic snapshot of it rather than from the live volume. The same applies, for the same reason, if you copy individual files instead; stopping the app also checkpoints the WAL into the main database file.
 
+**No-downtime alternative for SQLite:** `ovumcy backup --out <file>` takes a consistent snapshot of the database while the app keeps running. It runs `VACUUM INTO`, which reads one transaction's view of the live database and writes a single checkpointed file in rollback-journal mode — no `-wal` or `-shm` sidecars to keep together — so a checkpoint racing the copy cannot produce a snapshot that is missing committed rows. The file is written mode `0600`, fsynced, and reported with its size and row counts (`--json` for a versioned document). It refuses to overwrite an existing `--out` file, and it works on the SQLite driver only (use `pg_dump` below for Postgres).
+
+```bash
+docker compose exec -T ovumcy sh -lc '/app/ovumcy backup --out /app/data/backups/ovumcy-$(date +%F).db'
+docker compose cp ovumcy:/app/data/backups/<file> ./backups/
+```
+
+Copy the snapshot off the data volume afterwards — a backup that lives on the volume it is a backup of is not one. Treat it exactly like the archive above: it is the whole database, sensitive health data, and the `SECRET_KEY` stays backed up separately. Restore it the same way (app stopped, file in place as `ovumcy.db`, no `-wal`/`-shm` next to it, fence volume untouched). The whole-volume tar flow is still the one to use when you want the volume itself back; `backup` is the database only, and it never touches `/app/fence`.
+
 For the bundled local/private Postgres stack, use native PostgreSQL backup tooling instead of the SQLite archive workflow:
 
 ```bash

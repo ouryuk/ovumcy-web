@@ -520,3 +520,72 @@ func (transaction *failingSecretRotationTransaction) UpdateTOTPSecretCiphertext(
 func (transaction *failingSecretRotationTransaction) UpdateWebhookURLCiphertext(context.Context, uint, string) error {
 	return transaction.err
 }
+
+// writeFailingSecretRotationStore loads rows normally but fails every write,
+// so the error a persistence layer returns mid-pass reaches the operator with
+// the row and column it concerns — and the pass reports a refusal, never an
+// applied rotation.
+type writeFailingSecretRotationStore struct {
+	*memorySecretRotationStore
+	failColumn string
+	err        error
+}
+
+func (store *writeFailingSecretRotationStore) InTransaction(ctx context.Context, fn func(SecretRotationTransaction) error) error {
+	return store.memorySecretRotationStore.InTransaction(ctx, func(transaction SecretRotationTransaction) error {
+		return fn(&writeFailingSecretRotationTransaction{SecretRotationTransaction: transaction, failColumn: store.failColumn, err: store.err})
+	})
+}
+
+type writeFailingSecretRotationTransaction struct {
+	SecretRotationTransaction
+	failColumn string
+	err        error
+}
+
+func (transaction *writeFailingSecretRotationTransaction) UpdateTOTPSecretCiphertext(_ context.Context, userID uint, _ string) error {
+	if transaction.failColumn == SecretRotationColumnTOTPSecret {
+		return transaction.err
+	}
+	return transaction.SecretRotationTransaction.UpdateTOTPSecretCiphertext(context.Background(), userID, "unused-totp")
+}
+
+func (transaction *writeFailingSecretRotationTransaction) UpdateWebhookURLCiphertext(_ context.Context, userID uint, _ string) error {
+	if transaction.failColumn == SecretRotationColumnWebhookURL {
+		return transaction.err
+	}
+	return transaction.SecretRotationTransaction.UpdateWebhookURLCiphertext(context.Background(), userID, "unused-webhook")
+}
+
+func TestSecretRotationServiceApplySurfacesAWriteFailurePerColumn(t *testing.T) {
+	for _, column := range []string{SecretRotationColumnTOTPSecret, SecretRotationColumnWebhookURL} {
+		t.Run(column, func(t *testing.T) {
+			memory := newMemorySecretRotationStore(SecretRotationRow{
+				ID:         1,
+				TOTPSecret: encryptRotationTOTP(t, []byte(rotationOldKey), 1),
+				WebhookURL: encryptRotationWebhook(t, []byte(rotationOldKey), 1),
+			})
+			store := &writeFailingSecretRotationStore{memorySecretRotationStore: memory, failColumn: column, err: errors.New("disk on fire")}
+			service, err := NewSecretRotationService(store, []byte(rotationOldKey), []byte(rotationNewKey))
+			if err != nil {
+				t.Fatalf("new service: %v", err)
+			}
+
+			report, err := service.Apply(context.Background())
+			if !errors.Is(err, store.err) {
+				t.Fatalf("Apply() err = %v, want the store's write error", err)
+			}
+			for _, want := range []string{column, "user_id=1"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("Apply() error %q must name %q", err.Error(), want)
+				}
+			}
+			if report.Applied {
+				t.Fatal("a failed Apply() must not report applied=true")
+			}
+			if !store.rolledBack || store.committed {
+				t.Fatalf("a write failure must roll back: committed=%t rolledBack=%t", store.committed, store.rolledBack)
+			}
+		})
+	}
+}

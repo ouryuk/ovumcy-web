@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -485,5 +487,78 @@ func TestRunRotateSecretCommandApplyRollsBackEverythingOnAnUnreadableRow(t *test
 		t.Fatalf("--apply after repair returned error: %v\n%s", err, output)
 	} else if !strings.Contains(output, "webhook urls to rotate:            2") {
 		t.Fatalf("--apply after repair must rotate both webhooks:\n%s", output)
+	}
+}
+
+// stubRotateSecretRunner lets the printing half run with no database.
+type stubRotateSecretRunner struct {
+	report services.SecretRotationReport
+	err    error
+	apply  bool
+}
+
+func (stub *stubRotateSecretRunner) Inspect(context.Context) (services.SecretRotationReport, error) {
+	if stub.err != nil {
+		return services.SecretRotationReport{}, stub.err
+	}
+	stub.report.Applied = false
+	return stub.report, nil
+}
+
+func (stub *stubRotateSecretRunner) Apply(context.Context) (services.SecretRotationReport, error) {
+	stub.apply = true
+	if stub.err != nil {
+		return services.SecretRotationReport{}, stub.err
+	}
+	stub.report.Applied = true
+	return stub.report, nil
+}
+
+func TestRunRotateSecretDefaultsToStdoutWhenNoWriterIsGiven(t *testing.T) {
+	// os.Stdout is swapped for a pipe so the default branch's destination can
+	// be observed without a terminal.
+	original := os.Stdout
+	readEnd, writeEnd, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	os.Stdout = writeEnd
+	t.Cleanup(func() { os.Stdout = original })
+
+	service := &stubRotateSecretRunner{report: services.SecretRotationReport{Schema: services.SecretRotationSchema, TOTPToRotate: 1}}
+	if err := runRotateSecret(service, rotateSecretOptions{}, nil); err != nil {
+		t.Fatalf("runRotateSecret() error: %v", err)
+	}
+	if err := writeEnd.Close(); err != nil {
+		t.Fatalf("close pipe: %v", err)
+	}
+	printed, err := io.ReadAll(readEnd)
+	if err != nil {
+		t.Fatalf("read stdout: %v", err)
+	}
+	if !strings.Contains(string(printed), "SECRET_KEY rotation inspection (read-only") || !strings.Contains(string(printed), "totp secrets to rotate:            1") {
+		t.Fatalf("expected the inspection report on the default writer, got %q", printed)
+	}
+}
+
+func TestRunRotateSecretApplyPrintsNoUnreadableListAndPropagatesErrors(t *testing.T) {
+	var output bytes.Buffer
+	service := &stubRotateSecretRunner{report: services.SecretRotationReport{
+		UnreadableFields: 1,
+		Unreadable:       []services.SecretRotationUnreadableField{{UserID: 9, Column: "totp_secret"}},
+	}}
+	if err := runRotateSecret(service, rotateSecretOptions{apply: true}, &output); err != nil {
+		t.Fatalf("runRotateSecret(apply) error: %v", err)
+	}
+	if !service.apply || !strings.Contains(output.String(), "SECRET_KEY rotation applied (one transaction, committed).") {
+		t.Fatalf("expected the applied header, got %q", output.String())
+	}
+	if strings.Contains(output.String(), "user_id=9") || strings.Contains(output.String(), "re-save") {
+		t.Fatalf("an applied pass never prints the unreadable list or its hint: %q", output.String())
+	}
+
+	failing := &stubRotateSecretRunner{err: errors.New("boom")}
+	if err := runRotateSecret(failing, rotateSecretOptions{}, &output); err == nil || !strings.Contains(err.Error(), "rotate-secret: boom") {
+		t.Fatalf("expected the service error wrapped, got %v", err)
 	}
 }

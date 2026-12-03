@@ -82,13 +82,14 @@ func runRotateSecretCommand(databaseConfig db.Config, oldKey []byte, newKey []by
 		return fmt.Errorf("database init failed: %w", err)
 	}
 	sqlDB, err := database.DB()
+	// codecov:ignore:start -- defensive: (*gorm.DB).DB() only errors when the
+	// underlying connection pool is unavailable, which cannot happen on the
+	// handle OpenDatabase just returned successfully. Mirrors the same guard
+	// in notify.go and webhook.go.
 	if err != nil {
-		// codecov:ignore -- defensive: (*gorm.DB).DB() only errors when the
-		// underlying connection pool is unavailable, which cannot happen on the
-		// handle OpenDatabase just returned successfully. Mirrors the same guard
-		// in notify.go and webhook.go.
 		return fmt.Errorf("database init failed: %w", err)
 	}
+	// codecov:ignore:end
 	defer func() {
 		_ = sqlDB.Close()
 	}()
@@ -149,11 +150,12 @@ func runRotateSecret(service rotateSecretRunner, opts rotateSecretOptions, outpu
 func printRotateSecretJSON(output io.Writer, report services.SecretRotationReport) error {
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")
+	// codecov:ignore:start -- defensive: encoding a struct of ints, a bool and
+	// strings to a writer can only fail on a broken pipe.
 	if err := encoder.Encode(report); err != nil {
-		// codecov:ignore -- defensive: encoding a struct of ints, a bool and
-		// strings to a writer can only fail on a broken pipe.
 		return fmt.Errorf("rotate-secret: encode report: %w", err)
 	}
+	// codecov:ignore:end
 	return nil
 }
 

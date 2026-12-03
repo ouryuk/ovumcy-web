@@ -146,7 +146,11 @@ func (service *SecretRotationService) Inspect(ctx context.Context) (SecretRotati
 
 	report := SecretRotationReport{Schema: SecretRotationSchema}
 	for _, row := range rows {
-		service.classifyRow(ctx, &report, row, nil)
+		// The inspection pass takes no transaction, so classifyRow has no
+		// refusing branch today; a future one must still surface, not vanish.
+		if err := service.classifyRow(ctx, &report, row, nil); err != nil {
+			return SecretRotationReport{}, err
+		}
 	}
 	return report, nil
 }
@@ -205,11 +209,12 @@ func (service *SecretRotationService) classifyField(ctx context.Context, report 
 		counts = &secretRotationColumnCounts{toRotate: &report.TOTPToRotate, legacyUpgraded: &report.TOTPLegacyUpgraded, alreadyNew: &report.TOTPAlreadyNew}
 	case SecretRotationColumnWebhookURL:
 		counts = &secretRotationColumnCounts{toRotate: &report.WebhookToRotate, legacyUpgraded: &report.WebhookLegacyUpgraded, alreadyNew: &report.WebhookAlreadyNew}
-	// codecov:ignore -- defensive: the two columns are named by the caller
-	// (classifyRow) from the constants above; no other column reaches here.
+	// codecov:ignore:start -- defensive: the two columns are named by the
+	// caller (classifyRow) from the constants above; no other column reaches here.
 	default:
 		return fmt.Errorf("secret rotation: unknown column %q for user_id=%d", column, userID)
 	}
+	// codecov:ignore:end
 
 	if transaction != nil && needsRewrite(disposition) {
 		if err := service.rewrite(ctx, transaction, userID, column, plaintext, aad); err != nil {
@@ -249,10 +254,14 @@ type secretRotationColumnCounts struct {
 // aad — neither is possible here — or a crypto/rand failure, which is exactly
 // the case where stopping is right.
 func (service *SecretRotationService) rewrite(ctx context.Context, transaction SecretRotationTransaction, userID uint, column string, plaintext string, aad []byte) error {
+	// codecov:ignore:start -- defensive: EncryptField fails only on an empty
+	// key or aad, and the constructor and the row id rule both out; only a
+	// crypto/rand failure reaches this, which is exactly when stopping is right.
 	ciphertext, err := security.EncryptField(plaintext, service.newKey, aad)
 	if err != nil {
 		return fmt.Errorf("secret rotation: encrypt %s for user_id=%d: %w", column, userID, err)
 	}
+	// codecov:ignore:end
 	switch column {
 	case SecretRotationColumnTOTPSecret:
 		if err := transaction.UpdateTOTPSecretCiphertext(ctx, userID, ciphertext); err != nil {

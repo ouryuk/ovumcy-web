@@ -3481,3 +3481,27 @@ func TestTryRunCLICommandWithHandlersRotateSecretReportsInvalidDatabaseConfig(t 
 		t.Fatalf("expected an invalid-database-config error, got %v", err)
 	}
 }
+
+func TestTryRunCLICommandWithHandlersRotateSecretRefusesAMissingNewKeyBeforeTheHandler(t *testing.T) {
+	// The mirror of the missing-old-key case: OLD_SECRET_KEY is present and
+	// valid, and it is the INCOMING SECRET_KEY that did not resolve. The
+	// refusal must say SECRET_KEY and not reach the handler.
+	t.Setenv("DB_DRIVER", "sqlite")
+	t.Setenv("SECRET_KEY", "")
+	t.Setenv("SECRET_KEY_FILE", "")
+	t.Setenv("OLD_SECRET_KEY", "fedcba9876543210fedcba9876543210")
+	t.Setenv("OLD_SECRET_KEY_FILE", "")
+
+	handled, err := tryRunCLICommandWithHandlers([]string{"rotate-secret"}, cliCommandHandlers{
+		runRotateSecret: func(db.Config, string, string, []string) error {
+			t.Fatal("did not expect the rotate-secret handler to be called without a SECRET_KEY")
+			return nil
+		},
+	})
+	if !handled {
+		t.Fatal("expected rotate-secret command to be handled")
+	}
+	if err == nil || !strings.Contains(err.Error(), "invalid SECRET_KEY") || !strings.Contains(err.Error(), "SECRET_KEY is required") {
+		t.Fatalf("expected an invalid-SECRET_KEY error, got %v", err)
+	}
+}

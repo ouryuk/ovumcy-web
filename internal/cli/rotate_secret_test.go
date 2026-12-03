@@ -83,8 +83,8 @@ func TestRunRotateSecretCommandRejectsKeysBeforeOpeningTheDatabase(t *testing.T)
 		want    error
 		wantMsg string
 	}{
-		{name: "empty old key", oldKey: "", newKey: rotateCLINewKey, want: services.ErrSecretRotationKeyMissing, wantMsg: "OLD_SECRET_KEY is required"},
-		{name: "empty new key", oldKey: rotateCLIOldKey, newKey: "", want: services.ErrSecretRotationKeyMissing, wantMsg: "SECRET_KEY is required"},
+		{name: "empty old key", oldKey: "", newKey: rotateCLINewKey, want: services.ErrRotationKeysMissing, wantMsg: "OLD_SECRET_KEY is required"},
+		{name: "empty new key", oldKey: rotateCLIOldKey, newKey: "", want: services.ErrRotationKeysMissing, wantMsg: "SECRET_KEY is required"},
 		{name: "identical keys", oldKey: rotateCLIOldKey, newKey: rotateCLIOldKey, want: services.ErrSecretRotationKeysIdentical},
 	}
 	for _, testCase := range cases {

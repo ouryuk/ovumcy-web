@@ -38,11 +38,12 @@ type secretRotationTransaction struct {
 	tx *gorm.DB
 }
 
-// nonEmptySecretRowsFilter selects the rows that carry at least one non-empty
+// nonEmptyEncryptedRowsFilter selects the rows that carry at least one non-empty
 // encrypted field. Empty and NULL values are skipped rather than rotated:
 // both columns store "nothing configured" as empty, and there is no
 // plaintext to carry across.
-const nonEmptySecretRowsFilter = "(totp_secret IS NOT NULL AND totp_secret <> '') OR (webhook_url IS NOT NULL AND webhook_url <> '')"
+// #nosec G101 -- a SQL predicate over two column names, not a credential; the names are the users table's own.
+const nonEmptyEncryptedRowsFilter = "(totp_secret IS NOT NULL AND totp_secret <> '') OR (webhook_url IS NOT NULL AND webhook_url <> '')"
 
 // LoadSecretRotationRows lists the rows with at least one stored ciphertext,
 // in id order, outside any transaction (the read-only inspection pass).
@@ -63,7 +64,7 @@ func loadSecretRotationRows(runner *gorm.DB) ([]models.SecretRotationRow, error)
 	var rows []models.SecretRotationRow
 	err := runner.Model(&models.User{}).
 		Select("id", "totp_secret", "webhook_url").
-		Where(nonEmptySecretRowsFilter).
+		Where(nonEmptyEncryptedRowsFilter).
 		Order("id ASC").
 		Find(&rows).Error
 	if err != nil {

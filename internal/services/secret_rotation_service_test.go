@@ -156,9 +156,9 @@ func TestNewSecretRotationServiceRefusesMissingOrIdenticalKeys(t *testing.T) {
 		newKey string
 		want   error
 	}{
-		{name: "empty old key", oldKey: "", newKey: rotationNewKey, want: ErrSecretRotationKeyMissing},
-		{name: "empty new key", oldKey: rotationOldKey, newKey: "", want: ErrSecretRotationKeyMissing},
-		{name: "both empty", oldKey: "", newKey: "", want: ErrSecretRotationKeyMissing},
+		{name: "empty old key", oldKey: "", newKey: rotationNewKey, want: ErrRotationKeysMissing},
+		{name: "empty new key", oldKey: rotationOldKey, newKey: "", want: ErrRotationKeysMissing},
+		{name: "both empty", oldKey: "", newKey: "", want: ErrRotationKeysMissing},
 		{name: "identical keys", oldKey: rotationOldKey, newKey: rotationOldKey, want: ErrSecretRotationKeysIdentical},
 	}
 	for _, testCase := range cases {

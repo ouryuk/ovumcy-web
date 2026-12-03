@@ -106,10 +106,10 @@ func runRotateSecretCommand(databaseConfig db.Config, oldKey []byte, newKey []by
 // so the refusal happens before the database is opened.
 func validateRotateSecretKeys(oldKey []byte, newKey []byte) error {
 	if len(oldKey) == 0 {
-		return fmt.Errorf("%w: OLD_SECRET_KEY is required", services.ErrSecretRotationKeyMissing)
+		return fmt.Errorf("%w: OLD_SECRET_KEY is required", services.ErrRotationKeysMissing)
 	}
 	if len(newKey) == 0 {
-		return fmt.Errorf("%w: SECRET_KEY is required", services.ErrSecretRotationKeyMissing)
+		return fmt.Errorf("%w: SECRET_KEY is required", services.ErrRotationKeysMissing)
 	}
 	if bytes.Equal(oldKey, newKey) {
 		return services.ErrSecretRotationKeysIdentical

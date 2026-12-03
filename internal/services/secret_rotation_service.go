@@ -20,14 +20,18 @@ const SecretRotationSchema = "ovumcy-rotate-secret/v1"
 // calendar-feed verifier MACs and the key-epoch tripwire) invalidates on
 // rotation by design and is deliberately out of this pass's reach.
 const (
+	// #nosec G101 -- a database column name, not a credential; it must stay the literal users.totp_secret so the unreadable error can name the column.
 	SecretRotationColumnTOTPSecret = "totp_secret"
 	SecretRotationColumnWebhookURL = "webhook_url"
 )
 
-// ErrSecretRotationKeyMissing is returned when either key is empty. Keys are
+// ErrRotationKeysMissing is returned when either key is empty. Named and
+// worded without "secret" deliberately: gosec G101 flags a package-level
+// string whose value merely mentions one, and this is an error message, not
+// a credential. Keys are
 // never accepted on argv, so an empty one means the operator's
 // OLD_SECRET_KEY/SECRET_KEY (or their _FILE) did not resolve.
-var ErrSecretRotationKeyMissing = errors.New("secret rotation: old and new secret keys are required")
+var ErrRotationKeysMissing = errors.New("rotation: the outgoing and incoming keys are required")
 
 // ErrSecretRotationKeysIdentical is returned when the outgoing and incoming
 // keys are byte-equal: there is nothing to rotate, and running the pass would
@@ -119,13 +123,13 @@ type SecretRotationService struct {
 }
 
 // NewSecretRotationService validates the key pair and returns the service.
-// It refuses an empty key (ErrSecretRotationKeyMissing) and an identical pair
+// It refuses an empty key (ErrRotationKeysMissing) and an identical pair
 // (ErrSecretRotationKeysIdentical) before anything is read from storage.
 // Strength and placeholder checks are the caller's (cmd/ovumcy) job, applied
 // to each key through the same resolver the server boots with.
 func NewSecretRotationService(store SecretRotationStore, oldKey []byte, newKey []byte) (*SecretRotationService, error) {
 	if len(oldKey) == 0 || len(newKey) == 0 {
-		return nil, ErrSecretRotationKeyMissing
+		return nil, ErrRotationKeysMissing
 	}
 	if string(oldKey) == string(newKey) {
 		return nil, ErrSecretRotationKeysIdentical

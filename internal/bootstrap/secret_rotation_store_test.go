@@ -39,8 +39,8 @@ func TestSecretRotationStoreListsOnlyRowsWithAStoredField(t *testing.T) {
 	if len(rows) != 0 {
 		t.Fatalf("a fresh database lists %d rows, want 0", len(rows))
 	}
-	if !strings.Contains(nonEmptySecretRowsFilter, "totp_secret <> ''") || !strings.Contains(nonEmptySecretRowsFilter, "webhook_url <> ''") {
-		t.Fatalf("the filter must skip empty values in both columns: %q", nonEmptySecretRowsFilter)
+	if !strings.Contains(nonEmptyEncryptedRowsFilter, "totp_secret <> ''") || !strings.Contains(nonEmptyEncryptedRowsFilter, "webhook_url <> ''") {
+		t.Fatalf("the filter must skip empty values in both columns: %q", nonEmptyEncryptedRowsFilter)
 	}
 }
 

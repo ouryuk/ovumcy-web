@@ -164,7 +164,19 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 		return fmt.Errorf("predict daily logs: %w", err)
 	}
 
-	location, err := time.LoadLocation(opts.tz)
+	// Without --tz the projection runs in the owner's persisted zone — the
+	// same value reminders and the calendar feed resolve "today" from — so an
+	// owner given one with `users set-timezone` sees the same dates here as
+	// they will be reminded on. An unset or unreadable stored zone falls back
+	// to UTC, exactly as before.
+	timezone := opts.tz
+	if timezone == "" {
+		timezone = "UTC"
+		if stored, _, err := services.ValidateOperatorTimezone(user.Timezone); err == nil {
+			timezone = stored
+		}
+	}
+	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		return errors.New(predictUsage)
 	}
@@ -174,7 +186,7 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 	// so the CLI cannot drift from what the dashboard shows for the same
 	// account at the same instant.
 	stats := services.BuildCycleStatsFromLogs(&user, logs, now, location)
-	document := buildPredictDocument(summary, opts.tz, now, stats)
+	document := buildPredictDocument(summary, timezone, now, stats)
 
 	if output == nil {
 		output = os.Stdout
@@ -194,11 +206,14 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 
 // parsePredictArgs parses `predict <email> [--id <id>] [--tz <IANA name>]
 // [--json]`. Flags accept both `--flag value` and `--flag=value`; an --id
-// with no email is accepted as in `export`; --tz defaults to UTC and must
-// resolve to a location time.LoadLocation accepts; a second positional, an
-// unknown flag or a bad --tz returns predictUsage.
+// with no email is accepted as in `export`; --tz must resolve to a location
+// time.LoadLocation accepts; a second positional, an unknown flag or a bad
+// --tz returns predictUsage. An omitted --tz is resolved at run time from the
+// owner's persisted users.timezone, falling back to UTC.
 func parsePredictArgs(args []string) (predictOptions, error) {
-	opts := predictOptions{tz: "UTC"}
+	// tz stays empty until --tz is seen, so the run can tell "not given"
+	// (use the owner's persisted zone) from "--tz UTC".
+	opts := predictOptions{}
 	for index := 0; index < len(args); index++ {
 		arg := strings.TrimSpace(args[index])
 		if arg == "" {

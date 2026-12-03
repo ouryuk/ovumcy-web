@@ -350,6 +350,13 @@ scheduler) once daily at a server-local hour and most or all of your owners
 have not yet had their timezone captured, that hour is effectively "09:00
 server time" for everyone until each owner's browser records its timezone.
 
+An owner provisioned from the operator CLI (`ovumcy users create`) who never
+opens the web app never has a timezone captured, so every reminder and feed
+date stays in the server's zone. `ovumcy users set-timezone <email>|--id <id>
+<IANA zone>` sets it for them — the same column the browser writes, read on
+each pass, so it takes effect on the next one. See
+[docs/self-hosted.md](self-hosted.md#running-the-operator-cli-against-the-container).
+
 The [calendar feed](#3-calendar-ics-subscription) resolves "today" by the same
 two rules, so a prediction never lands on different days in the two channels;
 its fallback is the timezone of the request that fetched it, which for a

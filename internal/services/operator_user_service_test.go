@@ -31,6 +31,10 @@ type stubOperatorUserRepo struct {
 	setEmailUserID  uint
 	setEmailFrom    string
 	setEmailTo      string
+	setTzWasCalled  bool
+	setTzUserID     uint
+	setTzValue      string
+	setTzErr        error
 	// findAllByEmailUsers overrides the single-row [stub.user] shape
 	// FindAllByNormalizedEmail otherwise derives from stub.found, for the one
 	// case that shape cannot express: more than one row on the same address.
@@ -82,6 +86,13 @@ func (stub *stubOperatorUserRepo) SetUserEmailByIDAndRevokeSessions(_ context.Co
 	stub.setEmailFrom = fromEmail
 	stub.setEmailTo = toEmail
 	return stub.setEmailChanged, stub.setEmailErr
+}
+
+func (stub *stubOperatorUserRepo) UpdateUserTimezone(_ context.Context, userID uint, timezone string) error {
+	stub.setTzWasCalled = true
+	stub.setTzUserID = userID
+	stub.setTzValue = timezone
+	return stub.setTzErr
 }
 
 func (stub *stubOperatorUserRepo) DeleteAccountAndRelatedData(ctx context.Context, userID uint) error {
@@ -554,6 +565,97 @@ func TestOperatorUserServiceDeleteUserByIDErrors(t *testing.T) {
 			// An id that never resolved must not reach the erasure.
 			if testCase.want != ErrOperatorUserDeleteFailed && testCase.repo.deleteWasCalled {
 				t.Fatal("expected no erasure on a failed lookup")
+			}
+		})
+	}
+}
+
+func TestOperatorUserServiceSetTimezoneByIDWritesOnlyTheZone(t *testing.T) {
+	t.Parallel()
+
+	repo := &stubOperatorUserRepo{user: models.User{ID: 9, Email: "owner@example.com", Role: models.RoleOwner}, found: true}
+	service := NewOperatorUserService(repo, nil)
+
+	before, after, err := service.SetTimezoneByID(context.Background(), 9, " Europe/Madrid ")
+	if err != nil {
+		t.Fatalf("SetTimezoneByID() unexpected error: %v", err)
+	}
+	if !repo.setTzWasCalled || repo.setTzUserID != 9 || repo.setTzValue != "Europe/Madrid" {
+		t.Fatalf("unexpected write: called=%v id=%d value=%q", repo.setTzWasCalled, repo.setTzUserID, repo.setTzValue)
+	}
+	if before.Timezone != "" || after.Timezone != "Europe/Madrid" || after.Email != before.Email || after.ID != 9 {
+		t.Fatalf("unexpected summaries: before=%#v after=%#v", before, after)
+	}
+	if repo.setEmailUserID != 0 || repo.deleteWasCalled {
+		t.Fatalf("a timezone write must touch no session or row beyond the column: email-write id=%d deleted=%v", repo.setEmailUserID, repo.deleteWasCalled)
+	}
+}
+
+func TestOperatorUserServiceSetTimezoneByIDLeavesAnUnchangedZoneAlone(t *testing.T) {
+	t.Parallel()
+
+	repo := &stubOperatorUserRepo{user: models.User{ID: 9, Email: "owner@example.com", Timezone: "Europe/Madrid"}, found: true}
+	service := NewOperatorUserService(repo, nil)
+
+	before, after, err := service.SetTimezoneByID(context.Background(), 9, "Europe/Madrid")
+	if err != nil {
+		t.Fatalf("SetTimezoneByID() unexpected error: %v", err)
+	}
+	if repo.setTzWasCalled {
+		t.Fatalf("a no-op write must not reach the database")
+	}
+	if before.Timezone != "Europe/Madrid" || after.Timezone != before.Timezone {
+		t.Fatalf("unexpected summaries: before=%#v after=%#v", before, after)
+	}
+}
+
+func TestOperatorUserServiceSetTimezoneByIDErrors(t *testing.T) {
+	t.Parallel()
+
+	// invalidZone pins that a refused name never reaches the write.
+	invalidZone := func(repo *stubOperatorUserRepo) {
+		if repo.setTzWasCalled {
+			t.Fatalf("an invalid zone must be refused before any write: %q", repo.setTzValue)
+		}
+	}
+
+	testCases := []struct {
+		name     string
+		userID   uint
+		timezone string
+		repo     *stubOperatorUserRepo
+		want     error
+		check    func(*stubOperatorUserRepo)
+	}{
+		{name: "missing id", userID: 0, timezone: "Europe/Madrid", repo: &stubOperatorUserRepo{}, want: ErrOperatorUserIDRequired},
+		{name: "unknown id", userID: 9, timezone: "Europe/Madrid", repo: &stubOperatorUserRepo{}, want: ErrOperatorUserNotFound},
+		{name: "empty zone", userID: 9, timezone: "  ", repo: &stubOperatorUserRepo{user: models.User{ID: 9}, found: true}, want: ErrOperatorUserTimezoneInvalid, check: invalidZone},
+		{name: "Local token", userID: 9, timezone: "local", repo: &stubOperatorUserRepo{user: models.User{ID: 9}, found: true}, want: ErrOperatorUserTimezoneInvalid, check: invalidZone},
+		{name: "abbreviation", userID: 9, timezone: "CET", repo: &stubOperatorUserRepo{user: models.User{ID: 9}, found: true}, want: ErrOperatorUserTimezoneInvalid, check: invalidZone},
+		{name: "unknown zone", userID: 9, timezone: "Mars/Olympus_Mons", repo: &stubOperatorUserRepo{user: models.User{ID: 9}, found: true}, want: ErrOperatorUserTimezoneInvalid, check: invalidZone},
+		{
+			name: "write failed", userID: 9, timezone: "Europe/Madrid",
+			repo: &stubOperatorUserRepo{user: models.User{ID: 9}, found: true, setTzErr: errors.New("db down")},
+			want: ErrOperatorUserSetTimezoneFailed,
+		},
+		{
+			name: "lookup failed", userID: 9, timezone: "Europe/Madrid",
+			repo: &stubOperatorUserRepo{findErr: errors.New("db down")},
+			want: ErrOperatorUserLookupFailed,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			service := NewOperatorUserService(testCase.repo, nil)
+			_, _, err := service.SetTimezoneByID(context.Background(), testCase.userID, testCase.timezone)
+			if !errors.Is(err, testCase.want) {
+				t.Fatalf("expected %v, got %v", testCase.want, err)
+			}
+			if testCase.check != nil {
+				testCase.check(testCase.repo)
 			}
 		})
 	}

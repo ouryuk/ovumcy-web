@@ -22,6 +22,10 @@ var (
 	ErrOperatorUserEmailExists    = errors.New("operator user email already exists")
 	ErrOperatorUserIDRequired     = errors.New("operator user id is required")
 	ErrOperatorUserSetEmailFailed = errors.New("operator user set-email failed")
+	// ErrOperatorUserTimezoneInvalid is the refusal of a zone name that is not
+	// an IANA name the reminder pass and the calendar feed could load.
+	ErrOperatorUserTimezoneInvalid = errors.New("operator user timezone is invalid")
+	ErrOperatorUserSetTimezoneFailed = errors.New("operator user set-timezone failed")
 	// ErrOperatorUserChangedUnderRepair is the compare-and-set refusal: the row
 	// no longer carries the address the operator was shown, so the repair would
 	// be overwriting a change it never saw.
@@ -38,6 +42,9 @@ type OperatorUserRepository interface {
 	FindByIDOptional(ctx context.Context, userID uint) (models.User, bool, error)
 	ExistsByNormalizedEmailExcludingUser(ctx context.Context, email string, excludeUserID uint) (bool, error)
 	SetUserEmailByIDAndRevokeSessions(ctx context.Context, userID uint, fromEmail string, toEmail string) (bool, error)
+	// UpdateUserTimezone writes ONLY users.timezone for one row; the caller
+	// has already validated the name.
+	UpdateUserTimezone(ctx context.Context, userID uint, timezone string) error
 	DeleteAccountAndRelatedData(ctx context.Context, userID uint) error
 	CreateUserWithSymptoms(ctx context.Context, user *models.User, symptoms []models.SymptomType) error
 }
@@ -193,6 +200,66 @@ func (service *OperatorUserService) SetEmailByID(ctx context.Context, userID uin
 	return before, after, nil
 }
 
+// ValidateOperatorTimezone is the one rule for a persisted zone name, and it
+// is the rule the reminder pass and the calendar feed apply when they read it
+// back (see webhook_notify_service.go): an IANA name time.LoadLocation
+// accepts, never empty and never the "Local" token — which would silently
+// pin the owner to whatever zone the server happens to run in, the very
+// fallback this value exists to replace.
+func ValidateOperatorTimezone(timezone string) (*time.Location, string, error) {
+	name := strings.TrimSpace(timezone)
+	if name == "" || strings.EqualFold(name, "Local") {
+		return nil, "", ErrOperatorUserTimezoneInvalid
+	}
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, "", ErrOperatorUserTimezoneInvalid
+	}
+	return location, name, nil
+}
+
+// SetTimezoneByID persists the owner's IANA zone — the value reminders and
+// the calendar feed resolve "today" from — without a browser visit. An owner
+// provisioned by `users create` who only uses the webhook or the feed never
+// has it captured, so every date was computed in the server's zone. Only
+// users.timezone is written: it is not a login identity (no session bump), it
+// is not a security-posture field, and the readers load the column on each
+// pass, so nothing is cached to invalidate. The browser overwrite stays in
+// place: the next web visit re-captures the zone it observes.
+func (service *OperatorUserService) SetTimezoneByID(ctx context.Context, userID uint, timezone string) (models.OperatorUserSummary, models.OperatorUserSummary, error) {
+	if userID == 0 {
+		return models.OperatorUserSummary{}, models.OperatorUserSummary{}, ErrOperatorUserIDRequired
+	}
+	_, name, err := ValidateOperatorTimezone(timezone)
+	if err != nil {
+		return models.OperatorUserSummary{}, models.OperatorUserSummary{}, err
+	}
+
+	user, found, err := service.users.FindByIDOptional(ctx, userID)
+	if err != nil {
+		return models.OperatorUserSummary{}, models.OperatorUserSummary{}, fmt.Errorf("%w: %v", ErrOperatorUserLookupFailed, err)
+	}
+	if !found {
+		return models.OperatorUserSummary{}, models.OperatorUserSummary{}, ErrOperatorUserNotFound
+	}
+	before := operatorUserSummaryFromUser(user)
+
+	// A re-run with the zone the row already carries is a no-op.
+	if user.Timezone == name {
+		return before, before, nil
+	}
+
+	if err := service.users.UpdateUserTimezone(ctx, userID, name); err != nil {
+		return models.OperatorUserSummary{}, models.OperatorUserSummary{}, fmt.Errorf("%w: %v", ErrOperatorUserSetTimezoneFailed, err)
+	}
+	return before, operatorUserSummaryWithTimezone(before, name), nil
+}
+
+func operatorUserSummaryWithTimezone(summary models.OperatorUserSummary, timezone string) models.OperatorUserSummary {
+	summary.Timezone = timezone
+	return summary
+}
+
 // CreateOwner provisions an owner account from the operator CLI. It mirrors the
 // web registration shape (bcrypt password hash, recovery code, role,
 // AuthSessionVersion, cycle defaults, built-in symptoms) but bypasses the
@@ -252,5 +319,6 @@ func operatorUserSummaryFromUser(user models.User) models.OperatorUserSummary {
 		Role:                user.Role,
 		OnboardingCompleted: user.OnboardingCompleted,
 		CreatedAt:           user.CreatedAt,
+		Timezone:            user.Timezone,
 	}
 }

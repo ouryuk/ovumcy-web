@@ -24,7 +24,7 @@ func RunUsersCommand(databaseConfig db.Config, args []string) error {
 
 func runUsersCommand(databaseConfig db.Config, args []string, fencePath string, input io.Reader, output io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: ovumcy users <list|delete|create|set-email>")
+		return errors.New("usage: ovumcy users <list|delete|create|set-email|set-timezone>")
 	}
 
 	subcommand := strings.ToLower(strings.TrimSpace(args[0]))
@@ -45,8 +45,12 @@ func runUsersCommand(databaseConfig db.Config, args []string, fencePath string, 
 		if _, err := parseUsersSetEmailArgs(args[1:]); err != nil {
 			return err
 		}
+	case "set-timezone":
+		if _, err := parseUsersSetTimezoneArgs(args[1:]); err != nil {
+			return err
+		}
 	default:
-		return errors.New("usage: ovumcy users <list|delete|create|set-email>")
+		return errors.New("usage: ovumcy users <list|delete|create|set-email|set-timezone>")
 	}
 
 	database, err := db.OpenDatabase(databaseConfig)
@@ -73,8 +77,10 @@ func runUsersCommand(databaseConfig db.Config, args []string, fencePath string, 
 		return runUsersCreate(service, args[1:], input, output)
 	case "set-email":
 		return runUsersSetEmail(service, args[1:], output)
+	case "set-timezone":
+		return runUsersSetTimezone(service, args[1:], output)
 	default:
-		return errors.New("usage: ovumcy users <list|delete|create|set-email>") // codecov:ignore -- unreachable: the subcommand is validated in the switch above
+		return errors.New("usage: ovumcy users <list|delete|create|set-email|set-timezone>") // codecov:ignore -- unreachable: the subcommand is validated in the switch above
 	}
 }
 
@@ -482,6 +488,117 @@ func mapUsersSetEmailError(err error, userID uint) error {
 		return errors.New("this account's email changed while the repair ran — re-read ovumcy users list and retry")
 	default:
 		return fmt.Errorf("set email: %w", err)
+	}
+}
+
+const usersSetTimezoneUsage = "usage: ovumcy users set-timezone <email>|--id <id> <IANA zone>"
+
+// runUsersSetTimezone gives an owner a persisted zone before their first
+// browser visit. Reminders and the calendar feed resolve "today" from
+// users.timezone and fall back to the server's zone when it is empty, so an
+// owner provisioned with `users create` who never opens the web app had every
+// date computed in the server's zone; the per-call `predict --tz` flag never
+// touched the stored value. The zone is validated by the same rule the
+// readers apply when they load it, and only the one column is written.
+func runUsersSetTimezone(service *services.OperatorUserService, args []string, output io.Writer) error {
+	opts, err := parseUsersSetTimezoneArgs(args)
+	if err != nil {
+		return err
+	}
+
+	normalizedEmail := ""
+	if opts.userID == 0 {
+		normalizedEmail, err = normalizeOperatorEmailArgument(opts.email)
+		if err != nil {
+			return err
+		}
+	}
+
+	target, err := resolveOperatorUser(service, opts.userID, normalizedEmail)
+	if err != nil {
+		return mapOperatorUserLookupError(err, opts.userID, normalizedEmail)
+	}
+
+	before, after, err := service.SetTimezoneByID(context.Background(), target.ID, opts.timezone)
+	if err != nil {
+		return mapUsersSetTimezoneError(err)
+	}
+
+	if output == nil {
+		output = os.Stdout
+	}
+	if before.Timezone == after.Timezone {
+		_, _ = fmt.Fprintf(output, "Account id=%d (role=%s) already resolves \"today\" in %s; nothing was changed.\n", before.ID, before.Role, after.Timezone)
+		return nil
+	}
+	if before.Timezone == "" {
+		_, _ = fmt.Fprintf(output, "Account id=%d (role=%s) now resolves \"today\" in %s (was: unset, the server's timezone).\n", after.ID, after.Role, after.Timezone)
+	} else {
+		_, _ = fmt.Fprintf(output, "Account id=%d (role=%s) now resolves \"today\" in %s (was: %s).\n", after.ID, after.Role, after.Timezone, before.Timezone)
+	}
+	_, _ = fmt.Fprintln(output, "Reminders and the calendar feed pick this up on their next pass; no session was revoked. The owner's next browser visit re-captures the zone it observes.")
+	return nil
+}
+
+// usersSetTimezoneOptions carries one account handle (exactly one of email or
+// id, resolved by resolveOperatorUser) and the zone to persist for it.
+type usersSetTimezoneOptions struct {
+	email    string
+	userID   uint
+	timezone string
+}
+
+func parseUsersSetTimezoneArgs(args []string) (usersSetTimezoneOptions, error) {
+	opts := usersSetTimezoneOptions{}
+	for index := 0; index < len(args); index++ {
+		value := strings.TrimSpace(args[index])
+		switch {
+		case value == "":
+			continue
+		case isUsersIDFlag(value):
+			userID, consumed, err := parseUsersIDFlag(args, index, usersSetTimezoneUsage)
+			if err != nil {
+				return usersSetTimezoneOptions{}, err
+			}
+			if opts.userID != 0 {
+				return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
+			}
+			opts.userID = userID
+			index += consumed
+		case strings.HasPrefix(value, "--"):
+			return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
+		default:
+			if opts.email == "" {
+				opts.email = value
+				continue
+			}
+			if opts.timezone == "" {
+				opts.timezone = value
+				continue
+			}
+			return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
+		}
+	}
+
+	// Exactly one handle, and a zone: `--id 7 Europe/Madrid` and
+	// `owner@example.com Europe/Madrid` are the two accepted shapes.
+	if opts.timezone == "" || (opts.email == "") == (opts.userID == 0) {
+		return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
+	}
+	return opts, nil
+}
+
+// mapUsersSetTimezoneError answers with the operator-facing wording for the
+// refusals this command adds; the shared lookup failures were already mapped
+// by the caller, since the handle is resolved before the write.
+func mapUsersSetTimezoneError(err error) error {
+	switch {
+	case errors.Is(err, services.ErrOperatorUserTimezoneInvalid):
+		return errors.New("invalid timezone: pass an IANA zone name such as Europe/Madrid or America/Argentina/Buenos_Aires (not \"Local\", not an abbreviation)")
+	case errors.Is(err, services.ErrOperatorUserSetTimezoneFailed):
+		return fmt.Errorf("set timezone: %w", err)
+	default:
+		return fmt.Errorf("set timezone: %w", err)
 	}
 }
 

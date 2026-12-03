@@ -84,6 +84,13 @@ func runBackupCommand(databaseConfig db.Config, args []string, output io.Writer)
 		_ = sqlDB.Close()
 	}()
 
+	// SQLite refuses to create the snapshot when its directory is missing
+	// (SQLITE_CANTOPEN), and an operator's first `backups/2026-12-03.db`
+	// almost always names a directory that does not exist yet; create it
+	// with the same mode openSQLiteConnection gives the data directory.
+	if err := os.MkdirAll(filepath.Dir(opts.out), 0o750); err != nil {
+		return fmt.Errorf("create backup directory: %w", err)
+	}
 	// The destination is bound as a parameter, never interpolated, and
 	// VACUUM cannot run inside a transaction, so this is a plain Exec on the
 	// pool rather than a GORM transaction.

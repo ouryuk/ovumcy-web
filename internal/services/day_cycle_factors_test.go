@@ -51,11 +51,13 @@ func TestSupportedDayCycleFactorKeysReturnsDefensiveCopy(t *testing.T) {
 		}
 	}
 
+	// Overwrite both ends of the returned slice: a shared backing array would
+	// hand both slots to the next caller.
 	first[0] = "tampered"
-	first = append(first[:0], "tampered")
+	first[len(first)-1] = "tampered"
 
 	second := SupportedDayCycleFactorKeys()
-	if second[0] == "tampered" || len(second) != len(supportedDayCycleFactorKeys) {
+	if second[0] == "tampered" || second[len(second)-1] == "tampered" || len(second) != len(supportedDayCycleFactorKeys) {
 		t.Fatalf("mutating a returned catalogue leaked into the next call: %#v", second)
 	}
 }

@@ -265,6 +265,17 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	if trend, ok := buildCycleLengthTrendStatement(completedCycleLengths); ok {
 		insights.statements = append(insights.statements, trend)
 	}
+	// The shift-timing statement reads the same cycle-history rows the history
+	// list and the JSON API serve, so the section cannot name a different
+	// shift day than those rows do. It is recorded history — temperatures the
+	// owner logged, never a projection — so it is built before the symptom
+	// catalogue check below and it survives a suppressed prediction.
+	if statement, ok := buildBBTShiftTimingStatement(
+		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		TrackingVisibilityForUser(user),
+	); ok {
+		insights.statements = append(insights.statements, statement)
+	}
 	if service.symptoms == nil {
 		return insights, nil
 	}

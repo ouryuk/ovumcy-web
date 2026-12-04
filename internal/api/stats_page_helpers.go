@@ -162,6 +162,12 @@ func buildStatsBBTChartSummary(messages map[string]string, chart services.StatsB
 	return fmt.Sprintf(pattern, readingsCount, chart.Baseline, unit)
 }
 
+// buildStatsPageDataForRequest is buildStatsPageData with the comparison picks
+// read off the request's query string.
+func (handler *Handler) buildStatsPageDataForRequest(c fiber.Ctx, ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location) (fiber.Map, error) {
+	return handler.buildStatsPageData(ctx, user, language, messages, now, location, cycleComparisonSelectionFromRequest(c))
+}
+
 // statsCompareQueryParameters name the two history rows an owner picked on
 // the /stats table. They are the radio names the cycle-history form sends,
 // so a no-JavaScript submit and an htmx swap carry the same query string.
@@ -181,7 +187,7 @@ func cycleComparisonSelectionFromRequest(c fiber.Ctx) services.CycleComparisonSe
 	}
 }
 
-func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location) (fiber.Map, error) {
+func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location, selection services.CycleComparisonSelection) (fiber.Map, error) {
 	cycleLabelPattern, translated := lookupMessage(messages, "stats.cycle_label")
 	if !translated {
 		cycleLabelPattern = ""
@@ -195,7 +201,7 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		now,
 		location,
 		maxStatsTrendPoints,
-		cycleComparisonSelectionFromRequest(c),
+		selection,
 	)
 	if err != nil {
 		return nil, err

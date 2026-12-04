@@ -3,7 +3,6 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -19,7 +18,7 @@ func TestCycleComparisonSelectionReadsBothQueryParameters(t *testing.T) {
 	app := fiber.New()
 	app.Get("/stats", func(c fiber.Ctx) error {
 		selection := cycleComparisonSelectionFromRequest(c)
-		return c.SendString(strings.Join([]string{selection.First, selection.Second, strconv.Itoa(selection.IsSet())}, "\x1f"))
+		return c.SendString(strings.Join([]string{selection.First, selection.Second, yesNo(selection)}, "\x1f"))
 	})
 
 	for name, target := range map[string]string{
@@ -41,7 +40,11 @@ func TestCycleComparisonSelectionReadsBothQueryParameters(t *testing.T) {
 		if len(parts) != 3 {
 			t.Fatalf("%s: unexpected probe answer %q", name, body)
 		}
-		if parts[2] != strconv.Itoa(services.CycleComparisonSelection{First: parts[0], Second: parts[1]}.IsSet()) {
+		want := "0"
+		if (services.CycleComparisonSelection{First: parts[0], Second: parts[1]}).IsSet() {
+			want = "1"
+		}
+		if parts[2] != want {
 			t.Errorf("%s: IsSet disagreed with the selection it was built from: %q", name, body)
 		}
 	}
@@ -63,4 +66,11 @@ func TestCycleComparisonSelectionReadsBothQueryParameters(t *testing.T) {
 		t.Fatalf("padded picks = %q, want trimmed keys", got)
 	}
 	_ = resp.Body.Close()
+}
+
+func yesNo(selection services.CycleComparisonSelection) string {
+	if selection.IsSet() {
+		return "1"
+	}
+	return "0"
 }

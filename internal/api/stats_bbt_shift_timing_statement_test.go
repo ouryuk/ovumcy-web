@@ -38,14 +38,17 @@ func TestStatsPageRendersTheBBTShiftTimingStatement(t *testing.T) {
 
 	logs := make([]models.DailyLog, 0, len(starts)*10)
 	for cycle, start := range starts {
-		logs = append(logs, models.DailyLog{UserID: user.ID, Date: start, IsPeriod: true, CycleStart: true, Flow: models.FlowMedium})
-		for day := 1; day <= 6; day++ {
-			logs = append(logs, models.DailyLog{UserID: user.ID, Date: start.AddDate(0, 0, day-1), BBT: shiftTimingReading(36.20)})
-		}
+		// One log per day: the table carries a unique index on (user, date),
+		// so the cycle's first baseline reading rides on the period-start log
+		// itself rather than on a second row for the same day.
+		logs = append(logs, models.DailyLog{UserID: user.ID, Date: start, IsPeriod: true, CycleStart: true, Flow: models.FlowMedium, BBT: shiftTimingReading(36.20)})
 		if cycle == len(starts)-1 {
 			// The running cycle carries no shift: the statement is about the
-			// cycles that closed.
+			// cycles that closed, and its later days are still in the future.
 			continue
+		}
+		for day := 2; day <= 6; day++ {
+			logs = append(logs, models.DailyLog{UserID: user.ID, Date: start.AddDate(0, 0, day-1), BBT: shiftTimingReading(36.20)})
 		}
 		shiftDay := 14 + cycle
 		if shiftDay > 16 {

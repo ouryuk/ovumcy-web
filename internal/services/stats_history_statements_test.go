@@ -521,8 +521,10 @@ func buildShiftTimingStatementLogs(today time.Time) []models.DailyLog {
 	logs := make([]models.DailyLog, 0, 45)
 	for cycle := range 4 {
 		start := today.AddDate(0, 0, -112+cycle*28)
-		logs = append(logs, models.DailyLog{Date: start, IsPeriod: true})
-		for day := 1; day <= 6; day++ {
+		// One log per day, as the table stores them: the cycle's first
+		// baseline reading rides on the period-start log itself.
+		logs = append(logs, models.DailyLog{Date: start, IsPeriod: true, BBT: statsServiceBBTReading(36.20)})
+		for day := 2; day <= 6; day++ {
 			logs = append(logs, models.DailyLog{Date: start.AddDate(0, 0, day-1), BBT: statsServiceBBTReading(36.20)})
 		}
 		shiftDay := 14 + cycle

@@ -28,11 +28,22 @@ func statsCycleHistorySection(t *testing.T) string {
 	if start < 0 {
 		t.Fatal("expected stats.html to declare the cycle-history rows")
 	}
-	end := strings.Index(page[start:], "</section>")
+	// The card nested inside the swap target closes with its own </section>, so
+	// the section's end is the one after the swap target's </div>.
+	swapTarget := strings.Index(page[start:], `id="cycle-compare"`)
+	if swapTarget < 0 {
+		t.Fatal("expected stats.html to carry the comparison swap target")
+	}
+	closeDiv := strings.Index(page[start+swapTarget:], "</div>")
+	if closeDiv < 0 {
+		t.Fatal("expected the comparison swap target to close")
+	}
+	close := start + swapTarget + closeDiv
+	end := strings.Index(page[close:], "</section>")
 	if end < 0 {
 		t.Fatal("expected the cycle-history section to close")
 	}
-	return page[start : start+end+len("</section>")]
+	return page[start : close+end+len("</section>")]
 }
 
 func statsCycleHistoryTemplate(t *testing.T) *template.Template {

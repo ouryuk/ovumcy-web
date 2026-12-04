@@ -33,7 +33,7 @@ func cycleComparisonLogs(t *testing.T, ownerID uint) []models.DailyLog {
 	high := statsServiceBBTReading(36.3)
 
 	start := mustParseStatsServiceDay(t, "2026-01-01")
-	for offset := 0; offset < 28; offset++ {
+	for offset := range 28 {
 		raw := start.AddDate(0, 0, offset).Format("2006-01-02")
 		switch {
 		case offset == 0:
@@ -49,7 +49,7 @@ func cycleComparisonLogs(t *testing.T, ownerID uint) []models.DailyLog {
 		}
 	}
 	second := mustParseStatsServiceDay(t, "2026-01-29")
-	for offset := 0; offset < 28; offset++ {
+	for offset := range 28 {
 		raw := second.AddDate(0, 0, offset).Format("2006-01-02")
 		switch {
 		case offset == 0:

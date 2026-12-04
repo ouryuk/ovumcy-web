@@ -10,9 +10,10 @@ import (
 )
 
 // statsCycleHistorySection extracts the cycle-history section from stats.html:
-// the <section data-stats-cycle-history> up to its closing tag. It holds the
-// picker table and the comparison card's swap target, so it is the only part
-// of the page this render needs.
+// the two variable declarations in front of it and the <section
+// data-stats-cycle-history> up to its closing tag. It holds the picker table
+// and the comparison card's swap target, so it is the only part of the page
+// this render needs.
 func statsCycleHistorySection(t *testing.T) string {
 	t.Helper()
 
@@ -22,10 +23,10 @@ func statsCycleHistorySection(t *testing.T) string {
 	}
 	page := string(source)
 
-	marker := `<section class="card p-4 sm:p-5 space-y-4" data-stats-cycle-history>`
+	marker := `{{$history := .CycleHistory}}`
 	start := strings.Index(page, marker)
 	if start < 0 {
-		t.Fatal("expected stats.html to render the cycle-history section")
+		t.Fatal("expected stats.html to declare the cycle-history rows")
 	}
 	end := strings.Index(page[start:], "</section>")
 	if end < 0 {

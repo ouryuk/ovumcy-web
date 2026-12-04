@@ -105,7 +105,7 @@ func buildCycleHistoryRows(entries []CycleHistoryEntry, suppressEstimates bool, 
 			ShiftConfirmed: entry.ShiftConfirmed,
 			FirstHighDay:   entry.FirstHighDay,
 		}
-		if !entry.OvulationDate.IsZero() && !(entry.OvulationEstimated && suppressEstimates) {
+		if !entry.OvulationDate.IsZero() && (!entry.OvulationEstimated || !suppressEstimates) {
 			row.OvulationCycleDay = CalendarDaysBetween(entry.Start, entry.OvulationDate) + 1
 			if entry.OvulationConfirmed {
 				row.OvulationLabelKey = CycleHistoryOvulationConfirmedKey

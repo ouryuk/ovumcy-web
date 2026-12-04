@@ -342,6 +342,19 @@ func TestBuildBBTShiftTimingStatementReportsTheBandOfConfirmedShifts(t *testing.
 			wantMax:   16,
 		},
 		{
+			name: "the earliest shift day is found wherever it sits",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 16},
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 15},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_steady",
+			wantDir:   StatsStatementDirectionSteady,
+			wantCount: 3,
+			wantMin:   14,
+			wantMax:   16,
+		},
+		{
 			name: "the same shift every cycle reads as steady",
 			rows: []CycleHistoryEntry{
 				{ShiftConfirmed: true, FirstHighDay: 14},

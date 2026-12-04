@@ -377,6 +377,130 @@
     </section>
     {{end}}
 
+    {{if and .IsOwner .CycleHistory}}
+    {{/* Completed cycles as recorded (next steps 1 and 3 of
+         docs/proposals/cycle-history-api.md): one row per cycle, oldest first,
+         read off the same CycleHistoryEntry rows GET /api/v1/stats/cycles
+         serves. Two radio columns turn the table into the comparison picker:
+         a pick on each of the two columns asks the server for this same page
+         with ?compare=<start>&with=<start>, and the card below is the answer.
+         No second page, no client-side derivation. With htmx the card alone is
+         swapped; without it the submit button renders the same card in the
+         same place, so the comparison is a plain GET either way. */}}
+    {{$history := .CycleHistory}}
+    {{$pickable := gt (len $history) 1}}
+    <section class="card p-4 sm:p-5 space-y-4" data-stats-cycle-history>
+      <div>
+        <h2 class="journal-subtitle">{{t .Messages "stats.cycle_history_title"}}</h2>
+        <p class="journal-muted mt-1 text-sm">{{t .Messages "stats.cycle_history_subtitle"}}</p>
+      </div>
+      <form method="get" action="/stats" data-cycle-compare-form{{if $pickable}} hx-get="/stats" hx-trigger="change" hx-select="#cycle-compare" hx-target="#cycle-compare" hx-swap="outerHTML"{{end}}>
+        <div class="chart-table-scroll">
+          <table class="chart-table" data-cycle-history-table>
+            <caption class="chart-table-caption">{{t .Messages "stats.cycle_history_caption"}}</caption>
+            <thead>
+              <tr>
+                {{if $pickable}}
+                <th scope="col">{{t .Messages "stats.cycle_compare_first"}}</th>
+                <th scope="col">{{t .Messages "stats.cycle_compare_second"}}</th>
+                {{end}}
+                <th scope="col">{{t .Messages "stats.cycle_history_start"}}</th>
+                <th scope="col">{{t .Messages "stats.cycle_history_length"}}</th>
+                <th scope="col">{{t .Messages "stats.cycle_history_period"}}</th>
+                <th scope="col">{{t .Messages "stats.cycle_history_ovulation"}}</th>
+                <th scope="col">{{t .Messages "stats.cycle_history_shift"}}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range $history}}
+              <tr data-cycle-history-row data-cycle-start="{{.Key}}"{{if .SelectedAsFirst}} data-cycle-selected="first"{{else if .SelectedAsSecond}} data-cycle-selected="second"{{end}}>
+                {{if $pickable}}
+                <td>
+                  <input type="radio" class="stats-cycle-pick" name="compare" value="{{.Key}}" aria-label="{{t $.Messages "stats.cycle_compare_first"}}: {{formatLocalizedDate $.Lang .Start "display"}}"{{if .SelectedAsFirst}} checked{{end}}>
+                </td>
+                <td>
+                  <input type="radio" class="stats-cycle-pick" name="with" value="{{.Key}}" aria-label="{{t $.Messages "stats.cycle_compare_second"}}: {{formatLocalizedDate $.Lang .Start "display"}}"{{if .SelectedAsSecond}} checked{{end}}>
+                </td>
+                {{end}}
+                <th scope="row">{{formatLocalizedDate $.Lang .Start "display"}}</th>
+                <td data-cycle-history-length>{{.Length}} {{t $.Messages "common.days_short"}}</td>
+                <td data-cycle-history-period>{{if .PeriodLength}}{{.PeriodLength}} {{t $.Messages "common.days_short"}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                <td data-cycle-history-ovulation="{{if .HasOvulation}}{{.OvulationLabelKey}}{{end}}">{{if .HasOvulation}}{{printf (t $.Messages "stats.cycle_history_ovulation_day") .OvulationCycleDay}} · {{t $.Messages .OvulationLabelKey}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                <td data-cycle-history-shift="{{.ShiftConfirmed}}">{{if .HasShift}}{{printf (t $.Messages "stats.cycle_history_shift_day") .FirstHighDay}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{if $pickable}}
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="submit" class="btn btn-secondary" data-cycle-compare-submit>{{t .Messages "stats.cycle_compare_submit"}}</button>
+          <span class="journal-muted text-xs" data-cycle-compare-hint>{{t .Messages "stats.cycle_compare_pick_hint"}}</span>
+        </div>
+        {{end}}
+      </form>
+      {{/* The swap target exists even when nothing is compared, so the first
+           pick has a place to land. */}}
+      <div id="cycle-compare" data-cycle-compare>
+        {{with .CycleComparison}}
+        <section class="card-quiet space-y-3" data-cycle-compare-card data-compare-first="{{.First.Key}}" data-compare-second="{{.Second.Key}}">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="journal-subtitle">{{t $.Messages "stats.cycle_compare_title"}}</h3>
+            <a href="/stats" class="text-sm" data-cycle-compare-clear>{{t $.Messages "stats.cycle_compare_clear"}}</a>
+          </div>
+          <div class="chart-table-scroll">
+            <table class="chart-table" data-cycle-compare-table>
+              <thead>
+                <tr>
+                  <th scope="col">{{t $.Messages "stats.cycle_compare_metric"}}</th>
+                  <th scope="col" data-cycle-compare-side="first">{{formatLocalizedDate $.Lang .First.Start "display"}}</th>
+                  <th scope="col" data-cycle-compare-side="second">{{formatLocalizedDate $.Lang .Second.Start "display"}}</th>
+                  <th scope="col">{{t $.Messages "stats.cycle_compare_difference"}}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-cycle-compare-row="length">
+                  <th scope="row">{{t $.Messages "stats.cycle_history_length"}}</th>
+                  <td>{{.First.Length}} {{t $.Messages "common.days_short"}}</td>
+                  <td>{{.Second.Length}} {{t $.Messages "common.days_short"}}</td>
+                  <td data-cycle-compare-diff="{{.LengthDiffLabel}}">{{.LengthDiffLabel}}</td>
+                </tr>
+                <tr data-cycle-compare-row="period">
+                  <th scope="row">{{t $.Messages "stats.cycle_history_period"}}</th>
+                  <td>{{if .First.PeriodLength}}{{.First.PeriodLength}} {{t $.Messages "common.days_short"}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td>{{if .Second.PeriodLength}}{{.Second.PeriodLength}} {{t $.Messages "common.days_short"}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td data-cycle-compare-diff="{{.PeriodDiffLabel}}">{{.PeriodDiffLabel}}</td>
+                </tr>
+                <tr data-cycle-compare-row="ovulation">
+                  <th scope="row">{{t $.Messages "stats.cycle_history_ovulation"}}</th>
+                  <td>{{if .First.HasOvulation}}{{printf (t $.Messages "stats.cycle_history_ovulation_day") .First.OvulationCycleDay}} · {{t $.Messages .First.OvulationLabelKey}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td>{{if .Second.HasOvulation}}{{printf (t $.Messages "stats.cycle_history_ovulation_day") .Second.OvulationCycleDay}} · {{t $.Messages .Second.OvulationLabelKey}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td data-cycle-compare-diff="{{if .HasOvulationDiff}}{{.OvulationDiffLabel}}{{end}}">{{if .HasOvulationDiff}}{{.OvulationDiffLabel}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                </tr>
+                <tr data-cycle-compare-row="shift">
+                  <th scope="row">{{t $.Messages "stats.cycle_history_shift"}}</th>
+                  <td>{{if .First.HasShift}}{{printf (t $.Messages "stats.cycle_history_shift_day") .First.FirstHighDay}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td>{{if .Second.HasShift}}{{printf (t $.Messages "stats.cycle_history_shift_day") .Second.FirstHighDay}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                  <td data-cycle-compare-diff="{{if .HasShiftDiff}}{{.ShiftDiffLabel}}{{end}}">{{if .HasShiftDiff}}{{.ShiftDiffLabel}}{{else}}{{$.NoDataLabel}}{{end}}</td>
+                </tr>
+                {{range .Symptoms}}
+                <tr data-cycle-compare-row="symptom" data-cycle-compare-symptom="{{.Name}}">
+                  <th scope="row"><span class="stats-symptom-icon">{{.Icon}}</span> <span class="stats-symptom-name">{{symptomLabel $.Messages .Name}}</span></th>
+                  <td data-cycle-compare-count="{{.FirstCount}}">{{.FirstCount}}</td>
+                  <td data-cycle-compare-count="{{.SecondCount}}">{{.SecondCount}}</td>
+                  <td data-cycle-compare-diff="{{.DiffLabel}}">{{.DiffLabel}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+          <p class="journal-muted text-xs">{{t $.Messages "stats.cycle_compare_symptom_hint"}}</p>
+        </section>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
     <div class="grid gap-6 lg:grid-cols-[2fr_1fr] lg:items-start">
       <section class="card p-4 sm:p-5 stats-trend-panel">
         {{/* The caption names the window the chart covers. With no chart there

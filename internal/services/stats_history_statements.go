@@ -9,19 +9,22 @@ import (
 )
 
 // Statements are sentences about what the account itself recorded: how its own
-// cycle length moved, and which symptom keeps coming back in the same phase.
-// They describe history, never a cause and never a projection — nothing here
-// reads a predicted date, so an owner whose predictions are suppressed
-// (unpredictable mode, a paused pregnancy, an overdue cycle) still sees them.
+// cycle length moved, which symptom keeps coming back in the same phase, and
+// how steady the recorded temperature shift timing is. They describe history,
+// never a cause and never a projection — nothing here reads a predicted date,
+// so an owner whose predictions are suppressed (unpredictable mode, a paused
+// pregnancy, an overdue cycle) still sees them.
 const (
 	StatsStatementKindCycleLengthTrend       = "cycle_length_trend"
 	StatsStatementKindSymptomPhaseRecurrence = "symptom_phase_recurrence"
+	StatsStatementKindBBTShiftTiming         = "bbt_shift_timing"
 )
 
 const (
-	StatsStatementDirectionShorter = "shorter"
-	StatsStatementDirectionLonger  = "longer"
-	StatsStatementDirectionSteady  = "steady"
+	StatsStatementDirectionShorter  = "shorter"
+	StatsStatementDirectionLonger   = "longer"
+	StatsStatementDirectionSteady   = "steady"
+	StatsStatementDirectionVariable = "variable"
 )
 
 // statsStatementTrendMaxWindow caps how far back the cycle-length comparison
@@ -39,12 +42,27 @@ const statsStatementRecurrenceMinimumHits = 2
 // stays a short shelf of statements rather than a dump of every symptom.
 const statsStatementRecurrenceLimit = 3
 
+// statsStatementBBTShiftBandDays is the width of the window every confirmed
+// shift day must fall inside for the timing to read as steady: three cycle
+// days, counted inclusively, so a shift that landed on cycle day 14 in one
+// cycle and on cycle day 16 in the next is a two-day spread and still fits.
+//
+// The width is a reading of the chart, not a clinical threshold. A shift that
+// moves a couple of days between cycles is the same shift seen at a slightly
+// different point in the cycle; one that moves from cycle day 12 to cycle day
+// 19 is a week of movement, and naming that as variation is the point of the
+// statement.
+const statsStatementBBTShiftBandDays = 3
+
 // StatsStatement is one rendered sentence plus the numbers it prints.
 //
 // Count is the number the sentence's own plural form is chosen by for the
 // trend family; for the recurrence family the plural form follows Total, the
 // upper bound of "in Count of Total phases". DetailKey is the optional muted
 // second line, and is empty when the sentence already carries its window.
+// BandMin and BandMax are the shift-timing family's band — the earliest and
+// the latest cycle day a confirmed shift landed on — and are zero for every
+// other family, which has no band to report.
 type StatsStatement struct {
 	Kind        string
 	Key         string
@@ -56,6 +74,8 @@ type StatsStatement struct {
 	Phase       string
 	SymptomName string
 	SymptomIcon string
+	BandMin     int
+	BandMax     int
 }
 
 // buildCycleLengthTrendStatement compares the recent half of the account's
@@ -133,6 +153,63 @@ func meanOfCycleLengths(lengths []int) float64 {
 		total += length
 	}
 	return float64(total) / float64(len(lengths))
+}
+
+// buildBBTShiftTimingStatement reports how steady the recorded thermal shift
+// timing is across the account's completed cycles.
+//
+// rows are the cycle-history rows the history list and the JSON API serve, so
+// the statement reads the same rows the page shows and can never name a
+// different shift day than the rows do. Only a cycle whose temperatures
+// confirmed a shift counts: a cycle with no confirmed shift says nothing about
+// the shift's timing, and neither does a cycle that was never assessable.
+//
+// The family stays silent below minimumPhaseInsightCycles confirmed shifts —
+// two cycles cannot show a regularity, and there is no hedged wording for a
+// thin sample. What it reports instead is the band the confirmed shift days
+// fall into: when every day fits inside statsStatementBBTShiftBandDays the
+// timing reads as steady, and a wider spread reads as variable.
+func buildBBTShiftTimingStatement(rows []CycleHistoryEntry, visibility TrackingVisibility) (StatsStatement, bool) {
+	if !visibility.ShowBBTField {
+		return StatsStatement{}, false
+	}
+
+	days := make([]int, 0, len(rows))
+	for _, row := range rows {
+		if !row.ShiftConfirmed || row.FirstHighDay <= 0 {
+			continue
+		}
+		days = append(days, row.FirstHighDay)
+	}
+	if len(days) < minimumPhaseInsightCycles {
+		return StatsStatement{}, false
+	}
+
+	bandMin, bandMax := days[0], days[0]
+	for _, day := range days[1:] {
+		if day < bandMin {
+			bandMin = day
+		}
+		if day > bandMax {
+			bandMax = day
+		}
+	}
+
+	direction := StatsStatementDirectionVariable
+	key := "stats.statement_bbt_shift_timing_variable"
+	if bandMax-bandMin < statsStatementBBTShiftBandDays {
+		direction = StatsStatementDirectionSteady
+		key = "stats.statement_bbt_shift_timing_steady"
+	}
+
+	return StatsStatement{
+		Kind:      StatsStatementKindBBTShiftTiming,
+		Key:       key,
+		Count:     len(days),
+		Direction: direction,
+		BandMin:   bandMin,
+		BandMax:   bandMax,
+	}, true
 }
 
 // statsPhaseOccurrence identifies one phase of one completed cycle — the unit

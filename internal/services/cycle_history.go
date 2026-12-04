@@ -21,6 +21,11 @@ type CycleHistoryEntry struct {
 	// Length is the calendar-day span from Start to the next observed start,
 	// exactly the length buildCycles and the trend series use.
 	Length int
+	// PeriodLength is the number of period days buildCycles counted inside
+	// this cycle. It is the cycle detection's own count, read off the same
+	// detectedCycle the End comes from, so the history and the comparison view
+	// never recount it. Zero when the cycle carries no period day.
+	PeriodLength int
 	// OvulationDate is either the day inferred from a confirmed BBT shift or
 	// the model's estimate from this cycle's own length. Zero when the cycle is
 	// too short for PredictCycleWindow to place one.
@@ -31,6 +36,15 @@ type CycleHistoryEntry struct {
 	// OvulationEstimated is true when OvulationDate is the length-based model
 	// estimate. The two flags are mutually exclusive.
 	OvulationEstimated bool
+	// ShiftConfirmed is true when the shared "3-over-6" thermal detector found
+	// a shift in this completed cycle. It is read from the same series the
+	// ovulation inference reads, so the row and every statement that reads it
+	// cannot disagree about whether the cycle carried a shift.
+	ShiftConfirmed bool
+	// FirstHighDay is the cycle day (1-based) the first elevated reading
+	// landed on, counted from the cycle start. It is zero when no shift was
+	// detected, and it is never set on a cycle without a confirmed shift.
+	FirstHighDay int
 }
 
 // BuildCycleHistory returns the owner's completed cycles in chronological
@@ -86,12 +100,20 @@ func buildCycleHistoryFromLogs(user *models.User, logs []models.DailyLog, stats 
 
 		entry := CycleHistoryEntry{
 			Start:  start,
-			End:    CalendarDay(cycles[index].End, location),
-			Length: length,
+			End:          CalendarDay(cycles[index].End, location),
+			Length:       length,
+			PeriodLength: cycles[index].PeriodLength,
 		}
 
 		ovulationDate := time.Time{}
 		if user != nil && user.TrackBBT {
+			// The shift day comes from the same shared detector that dates the
+			// ovulation below, over the same series and the same exclusive
+			// bound: one detector, one series, two readers.
+			if firstHighDay, ok := bbtShiftDayForCycle(sorted, start, nextStart, location); ok {
+				entry.ShiftConfirmed = true
+				entry.FirstHighDay = firstHighDay
+			}
 			// The detected shift belongs to this completed cycle only, so the
 			// series ends at the next observed start — the same exclusive bound
 			// the luteal-phase inference uses for completed cycles.
@@ -114,4 +136,18 @@ func buildCycleHistoryFromLogs(user *models.User, logs []models.DailyLog, stats 
 		entries = append(entries, entry)
 	}
 	return entries
+}
+
+// bbtShiftDayForCycle runs the shared "3-over-6" detector over one completed
+// cycle's own temperature series and returns the cycle day the first elevated
+// reading landed on.
+//
+// It reads the same series, over the same exclusive bound (the next observed
+// start), as the ovulation inference in cycle_signals.go — the detector stays
+// the one the calendar, the dashboard and the stats chart already share, and
+// this is a reader of it rather than a second detection algorithm.
+func bbtShiftDayForCycle(logs []models.DailyLog, cycleStart time.Time, seriesEnd time.Time, location *time.Location) (int, bool) {
+	recordedDays, dayValues := bbtSeriesFromPoints(collectCycleBBTPoints(logs, cycleStart, seriesEnd, location))
+	firstHighDay, _, ok := detectBBTShiftFirstHighDay(recordedDays, dayValues)
+	return firstHighDay, ok
 }

@@ -125,4 +125,21 @@ id = "generic-api-key"
       # next to it; a full-history scan needs the value covered regardless.
       # Never issued to an account.
       '''OVUM-ABCD-2345-EFGH''',
+
+      # rotate-secret test fixtures (internal/cli/rotate_secret_test.go and
+      # internal/services/secret_rotation_service_test.go on the
+      # agent/adopt-ovumcy-rotate-secret-20261202-2019 branch): the "old" and
+      # "new" SECRET_KEY pair fed to the rotation service and the CLI in
+      # tests. Self-describing literals with a counting hex tail, never
+      # derived from a key any deployment holds. They sit on an unmerged
+      # branch, but --log-opts=--all walks every fetched ref, so they fail
+      # gitleaks on every pull request until the branch is gone or merged.
+      '''outgoing-secret-key-0123456789abcdef''',
+      '''incoming-secret-key-9876543210fedcba''',
+
+      # The OLD_SECRET_KEY value set via t.Setenv in cmd/ovumcy/main_test.go
+      # on the same branch: a reversed counting hex string standing in for
+      # the previous SECRET_KEY so the rotate-secret refusal path can be
+      # driven. Not a key.
+      '''fedcba9876543210fedcba9876543210''',
     ]

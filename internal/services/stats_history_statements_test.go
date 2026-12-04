@@ -312,6 +312,236 @@ func TestStatsPageStatementsSurviveSuppressedPredictions(t *testing.T) {
 	}
 }
 
+// TestBuildBBTShiftTimingStatementReportsTheBandOfConfirmedShifts is the unit
+// half of the shift-timing family: only the cycles whose temperatures
+// confirmed a shift join the band, and what the family reports is the band
+// those shift days fall into.
+func TestBuildBBTShiftTimingStatementReportsTheBandOfConfirmedShifts(t *testing.T) {
+	visibility := TrackingVisibility{ShowBBTField: true}
+
+	cases := []struct {
+		name      string
+		rows      []CycleHistoryEntry
+		wantKey   string
+		wantDir   string
+		wantCount int
+		wantMin   int
+		wantMax   int
+	}{
+		{
+			name: "three shifts inside a three-day window read as steady",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 16},
+				{ShiftConfirmed: true, FirstHighDay: 15},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_steady",
+			wantDir:   StatsStatementDirectionSteady,
+			wantCount: 3,
+			wantMin:   14,
+			wantMax:   16,
+		},
+		{
+			name: "the same shift every cycle reads as steady",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 14},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_steady",
+			wantDir:   StatsStatementDirectionSteady,
+			wantCount: 3,
+			wantMin:   14,
+			wantMax:   14,
+		},
+		{
+			name: "a wider spread reads as variable",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 12},
+				{ShiftConfirmed: true, FirstHighDay: 19},
+				{ShiftConfirmed: true, FirstHighDay: 15},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_variable",
+			wantDir:   StatsStatementDirectionVariable,
+			wantCount: 3,
+			wantMin:   12,
+			wantMax:   19,
+		},
+		{
+			name: "a spread of exactly three days is already variable",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 17},
+				{ShiftConfirmed: true, FirstHighDay: 16},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_variable",
+			wantDir:   StatsStatementDirectionVariable,
+			wantCount: 3,
+			wantMin:   14,
+			wantMax:   17,
+		},
+		{
+			name: "cycles without a confirmed shift never join the band",
+			rows: []CycleHistoryEntry{
+				{ShiftConfirmed: true, FirstHighDay: 14},
+				{ShiftConfirmed: true, FirstHighDay: 15},
+				{ShiftConfirmed: true, FirstHighDay: 16},
+				{ShiftConfirmed: false, FirstHighDay: 0},
+				{ShiftConfirmed: false, FirstHighDay: 9},
+			},
+			wantKey:   "stats.statement_bbt_shift_timing_steady",
+			wantDir:   StatsStatementDirectionSteady,
+			wantCount: 3,
+			wantMin:   14,
+			wantMax:   16,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			statement, ok := buildBBTShiftTimingStatement(testCase.rows, visibility)
+			if !ok {
+				t.Fatal("expected a shift-timing statement")
+			}
+			if statement.Kind != StatsStatementKindBBTShiftTiming {
+				t.Errorf("expected kind %q, got %q", StatsStatementKindBBTShiftTiming, statement.Kind)
+			}
+			if statement.Key != testCase.wantKey {
+				t.Errorf("expected key %q, got %q", testCase.wantKey, statement.Key)
+			}
+			if statement.Direction != testCase.wantDir {
+				t.Errorf("expected direction %q, got %q", testCase.wantDir, statement.Direction)
+			}
+			if statement.Count != testCase.wantCount {
+				t.Errorf("expected count %d, got %d", testCase.wantCount, statement.Count)
+			}
+			if statement.BandMin != testCase.wantMin {
+				t.Errorf("expected band minimum %d, got %d", testCase.wantMin, statement.BandMin)
+			}
+			if statement.BandMax != testCase.wantMax {
+				t.Errorf("expected band maximum %d, got %d", testCase.wantMax, statement.BandMax)
+			}
+		})
+	}
+}
+
+// TestBuildBBTShiftTimingStatementGatesOnConfirmedShifts pins the tier: two
+// confirmed shifts are not a regularity, and a hidden temperature field is
+// not a statement either — the family reads the owner's own temperatures, so
+// an account that does not track them has nothing to say.
+func TestBuildBBTShiftTimingStatementGatesOnConfirmedShifts(t *testing.T) {
+	twoShifts := []CycleHistoryEntry{
+		{ShiftConfirmed: true, FirstHighDay: 14},
+		{ShiftConfirmed: true, FirstHighDay: 15},
+	}
+	if _, ok := buildBBTShiftTimingStatement(twoShifts, TrackingVisibility{ShowBBTField: true}); ok {
+		t.Fatal("expected no shift-timing statement with two confirmed shifts")
+	}
+
+	threeShifts := []CycleHistoryEntry{
+		{ShiftConfirmed: true, FirstHighDay: 14},
+		{ShiftConfirmed: true, FirstHighDay: 15},
+		{ShiftConfirmed: true, FirstHighDay: 16},
+	}
+	if _, ok := buildBBTShiftTimingStatement(threeShifts, TrackingVisibility{ShowBBTField: false}); ok {
+		t.Fatal("expected no shift-timing statement when the temperature field is hidden")
+	}
+	if _, ok := buildBBTShiftTimingStatement(threeShifts, TrackingVisibility{ShowBBTField: true}); !ok {
+		t.Fatal("expected a shift-timing statement with three confirmed shifts")
+	}
+}
+
+// TestStatsPageBBTShiftTimingStatementSurvivesSuppressedPredictions is the
+// display half of the family's claim: the band comes from the temperatures
+// the owner recorded, so unpredictable mode — which suppresses next-period,
+// fertile and ovulation output across dashboard, calendar and stats — leaves
+// the statement standing.
+func TestStatsPageBBTShiftTimingStatementSurvivesSuppressedPredictions(t *testing.T) {
+	now := time.Now().UTC()
+	today := CalendarDay(now, time.UTC)
+	logs := buildShiftTimingStatementLogs(today)
+
+	service := NewStatsService(
+		&stubStatsDayReader{logsForRange: logs, logsForAll: logs},
+		&stubStatsSymptomReader{symptoms: []models.SymptomType{{ID: 1, Name: "Headache", Icon: "H"}}},
+	)
+	lastPeriodStart := today.AddDate(0, 0, -112)
+	user := &models.User{
+		ID:                 7,
+		Role:               models.RoleOwner,
+		CycleLength:        28,
+		PeriodLength:       5,
+		LastPeriodStart:    &lastPeriodStart,
+		UnpredictableCycle: true,
+		TrackBBT:           true,
+	}
+
+	viewData, err := service.BuildStatsPageViewData(context.Background(), user, "en", "Cycle %d", now, time.UTC, 12)
+	if err != nil {
+		t.Fatalf("build stats page view data: %v", err)
+	}
+
+	if !viewData.PredictionDisabled {
+		t.Fatal("expected the fixture to have predictions suppressed")
+	}
+
+	statement, found := findStatsStatement(viewData.Statements, StatsStatementKindBBTShiftTiming)
+	if !found {
+		t.Fatal("expected the shift-timing statement to survive suppressed predictions")
+	}
+	if statement.Direction != StatsStatementDirectionSteady {
+		t.Errorf("expected the steady direction, got %q", statement.Direction)
+	}
+	if statement.BandMin != 14 || statement.BandMax != 16 {
+		t.Errorf("expected the band 14 to 16, got %d to %d", statement.BandMin, statement.BandMax)
+	}
+	if statement.Count != 4 {
+		t.Errorf("expected four confirmed shifts, got %d", statement.Count)
+	}
+}
+
+// findStatsStatement returns the first statement of the given kind.
+func findStatsStatement(statements []StatsStatement, kind string) (StatsStatement, bool) {
+	for _, statement := range statements {
+		if statement.Kind == kind {
+			return statement, true
+		}
+	}
+	return StatsStatement{}, false
+}
+
+// buildShiftTimingStatementLogs lays five period starts 28 days apart — four
+// completed cycles plus the running one — and records the temperatures that
+// confirm a thermal shift in each completed cycle: six baseline readings and
+// then three elevated ones, so the shared "3-over-6" detector finds the shift
+// on cycle day 14 in the first cycle, day 15 in the second and day 16 in the
+// last two. The band is therefore 14 to 16, a two-day spread, which fits
+// inside the three-day window.
+func buildShiftTimingStatementLogs(today time.Time) []models.DailyLog {
+	logs := make([]models.DailyLog, 0, 45)
+	for cycle := range 4 {
+		start := today.AddDate(0, 0, -112+cycle*28)
+		logs = append(logs, models.DailyLog{Date: start, IsPeriod: true})
+		for day := 1; day <= 6; day++ {
+			logs = append(logs, models.DailyLog{Date: start.AddDate(0, 0, day-1), BBT: statsServiceBBTReading(36.20)})
+		}
+		shiftDay := 14 + cycle
+		if shiftDay > 16 {
+			shiftDay = 16
+		}
+		for offset := range 3 {
+			logs = append(logs, models.DailyLog{Date: start.AddDate(0, 0, shiftDay-1+offset), BBT: statsServiceBBTReading(36.50)})
+		}
+	}
+	return append(logs, models.DailyLog{Date: today, IsPeriod: true})
+}
+
+// statsServiceBBTReading returns a pointer to the reading, the shape the
+// daily log stores.
+func statsServiceBBTReading(value float64) *float64 {
+	return &value
+}
+
 // buildRecurrenceStatementLogs lays four period starts 28 days apart — three
 // completed cycles — and logs the same symptom on cycle day 22, inside the
 // luteal phase of each. Two further logged days per cycle keep the earlier

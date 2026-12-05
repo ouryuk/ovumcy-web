@@ -216,6 +216,23 @@ var localizedFormatContracts = []localizedFormatContract{
 		note:                      "minText, maxText, symbol — all pre-rendered strings, never the float",
 	},
 	{
+		// The same shape for the Insights sparkline's text summary: one Sprintf
+		// behind formatStatsSparklineMessage, reached twice from
+		// buildStatsSparklineSummary with the cycle-length and the luteal-phase
+		// summary keys, each with its English fallback as an argument. The two
+		// lines share one verb sequence (min, max, unit, average, unit) so a
+		// translator copying one for the other still renders cleanly.
+		file:                      "internal/api/stats_page_helpers.go",
+		function:                  "formatStatsSparklineMessage",
+		keys:                      []string{"stats.sparkline_cycle_summary", "stats.sparkline_luteal_summary"},
+		verbs:                     []string{"%d", "%d", "%s", "%d", "%s"},
+		argumentTypes:             []string{"int", "int", "string", "int", "string"},
+		fallbacks:                 []string{"Cycle length: %d to %d %s, average %d %s.", "Luteal phase: %d to %d %s, average %d %s."},
+		keyOrigin:                 &keyOrigin{callee: "formatStatsSparklineMessage", argument: 1},
+		fallbackArrivesIndirectly: true,
+		note:                      "min, max, daysShort, average, daysShort — whole days from services.StatsSparkline",
+	},
+	{
 		// The key is chosen by a branch into patternKey, so the lookup call
 		// carries a variable rather than a literal — the reader resolves it
 		// through the local assignment, which is why no key origin is needed.

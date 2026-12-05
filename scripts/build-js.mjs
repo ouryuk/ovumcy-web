@@ -74,7 +74,11 @@ writeLF("./web/static/js/htmx.min.js", htmxLicenseBanner + htmxSource);
 
 const buildTargets = [
   ["./web/src/js/theme-bootstrap.js", "./web/static/js/theme-bootstrap.js"],
-  ["./web/src/js/timezone-bootstrap.js", "./web/static/js/timezone-bootstrap.js"]
+  ["./web/src/js/timezone-bootstrap.js", "./web/static/js/timezone-bootstrap.js"],
+  // An ES module rather than an IIFE fragment: a pure geometry helper plus a
+  // thin SVG renderer, copied verbatim so the unit tests import the very
+  // source the browser loads.
+  ["./web/src/js/stats-sparkline.js", "./web/static/js/stats-sparkline.js"]
 ];
 
 for (const [source, destination] of buildTargets) {

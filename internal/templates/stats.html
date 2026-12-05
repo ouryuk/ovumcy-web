@@ -163,7 +163,7 @@
           data-statement-total="{{.Total}}"
           data-statement-direction="{{.Direction}}"
           data-statement-phase="{{.Phase}}"
-          {{if or (eq .Kind "bbt_shift_timing") (eq .Kind "luteal_length")}}data-statement-band="{{.BandMin}}-{{.BandMax}}"{{end}}
+          {{if or (eq .Kind "bbt_shift_timing") (eq .Kind "luteal_length")}}data-statement-band="{{.BandMin}}-{{.BandMax}}"{{end}}>
           {{if eq .Kind "luteal_length"}}
           <div class="flex flex-wrap items-center gap-2">
             <span aria-hidden="true">{{template "icon" "thermometer"}}</span>

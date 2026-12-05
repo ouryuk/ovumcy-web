@@ -215,6 +215,54 @@ func TestBuildCycleHistoryMarksBTBShiftAsConfirmed(t *testing.T) {
 	}
 }
 
+// TestBuildCycleHistoryRecordsTheConfirmedShiftDay pins the row the
+// shift-timing statement reads: the completed cycle whose temperatures
+// confirmed a shift carries the cycle day the first elevated reading landed
+// on, and a cycle without one carries neither flag.
+func TestBuildCycleHistoryRecordsTheConfirmedShiftDay(t *testing.T) {
+	ownerID := uint(9)
+	logs := []models.DailyLog{
+		cycleHistoryLog(t, "2026-01-01", ownerID, true, true),
+		cycleHistoryLog(t, "2026-01-29", ownerID, true, true),
+	}
+	for day := 1; day <= 6; day++ {
+		logs = append(logs, cycleHistoryBBTLog(t, mustParseStatsServiceDay(t, "2026-01-01").AddDate(0, 0, day-1).Format("2006-01-02"), ownerID, 36.00))
+	}
+	for day := 7; day <= 9; day++ {
+		logs = append(logs, cycleHistoryBBTLog(t, mustParseStatsServiceDay(t, "2026-01-01").AddDate(0, 0, day-1).Format("2006-01-02"), ownerID, 36.30))
+	}
+	service := NewStatsService(&stubStatsDayReader{logsForRange: logs}, &stubStatsSymptomReader{})
+	now := mustParseStatsServiceDay(t, "2026-02-10")
+
+	entries, err := service.BuildCycleHistory(context.Background(), cycleHistoryOwner(ownerID, true), now, time.UTC)
+	if err != nil {
+		t.Fatalf("BuildCycleHistory() unexpected error: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected one completed cycle, got %+v", entries)
+	}
+	entry := entries[0]
+	if !entry.ShiftConfirmed {
+		t.Fatal("expected the completed cycle to carry a confirmed shift")
+	}
+	if entry.FirstHighDay != 7 {
+		t.Fatalf("expected the first elevated reading on cycle day 7, got %d", entry.FirstHighDay)
+	}
+
+	// An account that does not track temperatures has no shift to report: the
+	// series is never read, so the row carries neither flag.
+	entries, err = service.BuildCycleHistory(context.Background(), cycleHistoryOwner(ownerID, false), now, time.UTC)
+	if err != nil {
+		t.Fatalf("BuildCycleHistory() unexpected error: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected one completed cycle, got %+v", entries)
+	}
+	if entries[0].ShiftConfirmed || entries[0].FirstHighDay != 0 {
+		t.Fatalf("expected no shift on a row for an account that does not track temperatures, got %+v", entries[0])
+	}
+}
+
 func TestBuildCycleHistoryPassesThroughRepositoryErrors(t *testing.T) {
 	service := NewStatsService(&stubStatsDayReader{rangeErr: errors.New("database down")}, &stubStatsSymptomReader{})
 	now := mustParseStatsServiceDay(t, "2026-04-01")

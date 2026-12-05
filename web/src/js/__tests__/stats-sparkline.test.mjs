@@ -251,7 +251,12 @@ test("all luteal lengths missing reports the absence in the accessible label", (
   assert.ok(!geometry.ariaLabel.includes("13 to 16"), "no luteal numbers may be named when none exist");
 });
 
-test("coordinates are rounded to two decimals so the attribute is stable", () => {
+// Titles and comments here are scanned by Tailwind (`@source "../js"` in
+// web/src/css/input.css), so a bare English word that is also a utility name
+// lands in the committed stylesheet and trips the stale-bundle guard; the
+// border-radius utility named after what Math.round does is the one to watch.
+// Keep such words hyphenated or inside a phrase.
+test("coordinates carry at most two decimals so the attribute is stable", () => {
   const geometry = geometryFor(cycles([28, 29, 27], [14, 13, 15]));
 
   assert.match(geometry.cycle.polyline, /^[\d.]+,[\d.]+( [\d.]+,[\d.]+)*$/);

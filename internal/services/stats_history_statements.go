@@ -18,6 +18,7 @@ const (
 	StatsStatementKindCycleLengthTrend       = "cycle_length_trend"
 	StatsStatementKindSymptomPhaseRecurrence = "symptom_phase_recurrence"
 	StatsStatementKindBBTShiftTiming         = "bbt_shift_timing"
+	StatsStatementKindLutealLength           = "luteal_length"
 )
 
 const (
@@ -54,6 +55,16 @@ const statsStatementRecurrenceLimit = 3
 // statement.
 const statsStatementBBTShiftBandDays = 3
 
+// statsStatementLutealBandDays is the spread every measured luteal length must
+// fit inside for the phase to read as steady: three days, counted inclusively,
+// the same width the shift-timing band uses — a luteal phase that ran 13 days
+// in one cycle and 15 in the next is the same phase seen at a slightly
+// different length, and one that ran 10 and then 16 is movement worth naming.
+//
+// Like the shift band this is a reading of the chart, not a clinical
+// threshold.
+const statsStatementLutealBandDays = 3
+
 // StatsStatement is one rendered sentence plus the numbers it prints.
 //
 // Count is the number the sentence's own plural form is chosen by for the
@@ -76,6 +87,9 @@ type StatsStatement struct {
 	SymptomIcon string
 	BandMin     int
 	BandMax     int
+	// Median is the luteal-length family's median luteal length in days, and
+	// is zero for every other family.
+	Median int
 }
 
 // buildCycleLengthTrendStatement compares the recent half of the account's
@@ -210,6 +224,87 @@ func buildBBTShiftTimingStatement(rows []CycleHistoryEntry, visibility TrackingV
 		BandMin:   bandMin,
 		BandMax:   bandMax,
 	}, true
+}
+
+// buildLutealLengthStatement reports how long the luteal phase ran across
+// the account's completed cycles, measured from the inferred ovulation day to
+// the next cycle start.
+//
+// Only a cycle whose temperatures dated the ovulation counts. A row whose
+// ovulation date is the length-based model estimate would measure the owner's
+// own luteal setting back to them — every estimated cycle yields the same
+// length by construction — so the statement is silent about them rather than
+// reading a regularity the temperatures never showed. The visibility gate is
+// the shift-timing family's: the sentence is about the owner's recorded
+// temperatures, so an account that does not track them has nothing to say.
+//
+// Below minimumPhaseInsightCycles measured cycles there is no statement. What
+// it reports is the median luteal length — "ran 14 days in 4 of your 5
+// cycles" — when every length fits inside statsStatementLutealBandDays, and
+// the shortest-to-longest spread when they do not.
+func buildLutealLengthStatement(rows []CycleHistoryEntry, visibility TrackingVisibility) (StatsStatement, bool) {
+	if !visibility.ShowBBTField {
+		return StatsStatement{}, false
+	}
+
+	lengths := make([]int, 0, len(rows))
+	for _, row := range rows {
+		if row.Length <= 0 || row.OvulationDate.IsZero() || !row.OvulationConfirmed {
+			continue
+		}
+		lengths = append(lengths, lutealLengthOfCycle(row))
+	}
+	if len(lengths) < minimumPhaseInsightCycles {
+		return StatsStatement{}, false
+	}
+
+	bandMin, bandMax := lengths[0], lengths[0]
+	for _, length := range lengths[1:] {
+		if length < bandMin {
+			bandMin = length
+		}
+		if length > bandMax {
+			bandMax = length
+		}
+	}
+
+	// The median is the lower middle of the sorted lengths, so an even sample
+	// names a length a cycle actually ran rather than a half-day no cycle did.
+	median := append([]int(nil), lengths...)
+	sort.Ints(median)
+	medianLength := median[(len(median)-1)/2]
+	atMedian := 0
+	for _, length := range lengths {
+		if length == medianLength {
+			atMedian++
+		}
+	}
+
+	direction := StatsStatementDirectionVariable
+	key := "stats.statement_luteal_length_variable"
+	if bandMax-bandMin < statsStatementLutealBandDays {
+		direction = StatsStatementDirectionSteady
+		key = "stats.statement_luteal_length_steady"
+	}
+
+	return StatsStatement{
+		Kind:      StatsStatementKindLutealLength,
+		Key:       key,
+		Count:     atMedian,
+		Total:     len(lengths),
+		Median:    medianLength,
+		Direction: direction,
+		BandMin:   bandMin,
+		BandMax:   bandMax,
+	}, true
+}
+
+// lutealLengthOfCycle is the number of days from the cycle's inferred
+// ovulation day to the day the next period started: a 28-day cycle with
+// ovulation on cycle day 14 ran a 14-day luteal phase. The next start is the
+// row's own start plus its length, the same span buildCycles measured.
+func lutealLengthOfCycle(row CycleHistoryEntry) int {
+	return CalendarDaysBetween(row.OvulationDate, row.Start.AddDate(0, 0, row.Length))
 }
 
 // statsPhaseOccurrence identifies one phase of one completed cycle — the unit

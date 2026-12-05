@@ -143,8 +143,9 @@
 
     {{if and .IsOwner .HasStatements}}
     {{/* Statements about the account's own recorded history: how its cycle
-         length moved, which symptom keeps returning in the same phase, and
-         how steady the recorded temperature shift timing is. Every number
+         length moved, which symptom keeps returning in the same phase, how
+         steady the recorded temperature shift timing is, and how long the
+         luteal phase ran. Every number
          here comes from logged days, so this section stays readable when
          predictions are suppressed. */}}
     <section class="card p-4 sm:p-5 space-y-4 reveal" data-stats-statements>
@@ -162,8 +163,18 @@
           data-statement-total="{{.Total}}"
           data-statement-direction="{{.Direction}}"
           data-statement-phase="{{.Phase}}"
-          {{if eq .Kind "bbt_shift_timing"}}data-statement-band="{{.BandMin}}-{{.BandMax}}"{{end}}>
-          {{if eq .Kind "bbt_shift_timing"}}
+          {{if or (eq .Kind "bbt_shift_timing") (eq .Kind "luteal_length")}}data-statement-band="{{.BandMin}}-{{.BandMax}}"{{end}}
+          {{if eq .Kind "luteal_length"}}
+          <div class="flex flex-wrap items-center gap-2">
+            <span aria-hidden="true">{{template "icon" "thermometer"}}</span>
+            <span class="text-sm font-semibold text-(--text-primary)">{{t $.Messages "stats.statement_luteal_length_title"}}</span>
+          </div>
+          {{if eq .Direction "steady"}}
+          <p class="journal-muted mt-2 text-sm">{{printf (tn $.Messages $.Lang .Key .Total) .Median .Count .Total}}</p>
+          {{else}}
+          <p class="journal-muted mt-2 text-sm">{{printf (tn $.Messages $.Lang .Key .Total) .BandMin .BandMax .Total}}</p>
+          {{end}}
+          {{else if eq .Kind "bbt_shift_timing"}}
           <div class="flex flex-wrap items-center gap-2">
             <span aria-hidden="true">{{template "icon" "thermometer"}}</span>
             <span class="text-sm font-semibold text-(--text-primary)">{{t $.Messages "stats.statement_bbt_shift_timing_title"}}</span>

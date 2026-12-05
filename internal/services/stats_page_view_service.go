@@ -276,6 +276,16 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	); ok {
 		insights.statements = append(insights.statements, statement)
 	}
+	// The luteal-length statement reads the same rows again, from the other
+	// end: the inferred ovulation day to the next cycle start. Same rows, same
+	// visibility gate, so it sits beside the shift-timing sentence and says
+	// nothing when that one has nothing to measure.
+	if statement, ok := buildLutealLengthStatement(
+		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		TrackingVisibilityForUser(user),
+	); ok {
+		insights.statements = append(insights.statements, statement)
+	}
 	if service.symptoms == nil {
 		return insights, nil
 	}

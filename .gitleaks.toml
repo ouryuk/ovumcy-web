@@ -125,4 +125,18 @@ id = "generic-api-key"
       # next to it; a full-history scan needs the value covered regardless.
       # Never issued to an account.
       '''OVUM-ABCD-2345-EFGH''',
+
+      # Secret-rotation test fixtures on the rotate-secret branch
+      # (commits fe172e92/fe92959d: internal/services/
+      # secret_rotation_service_test.go's rotationOldKey/rotationNewKey,
+      # internal/cli/rotate_secret_test.go's rotateCLIOldKey/rotateCLINewKey,
+      # and the OLD_SECRET_KEY env value in cmd/ovumcy/main_test.go). Plain
+      # placeholder key material — descending hex digits and labelled
+      # outgoing/incoming strings — set only to prove the rotate-secret CLI and
+      # service move rows from one key to another. Not derived from any real
+      # SECRET_KEY. Listed by exact value because that branch's history cannot
+      # be rewritten and `--log-opts=--all` scans it from every PR.
+      '''fedcba9876543210fedcba9876543210''',
+      '''outgoing-secret-key-0123456789abcdef''',
+      '''incoming-secret-key-9876543210fedcba''',
     ]

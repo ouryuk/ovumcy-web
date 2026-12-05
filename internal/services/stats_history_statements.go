@@ -300,11 +300,12 @@ func buildLutealLengthStatement(rows []CycleHistoryEntry, visibility TrackingVis
 }
 
 // lutealLengthOfCycle is the number of days from the cycle's inferred
-// ovulation day to the day the next period started: a 28-day cycle with
-// ovulation on cycle day 14 ran a 14-day luteal phase. The next start is the
-// row's own start plus its length, the same span buildCycles measured.
+// ovulation day to the day the next period started, counting the days after
+// ovulation and not the ovulation day itself: a 28-day cycle with ovulation on
+// cycle day 14 ran a 14-day luteal phase. The next start is the row's own
+// start plus its length, the same span buildCycles measured.
 func lutealLengthOfCycle(row CycleHistoryEntry) int {
-	return CalendarDaysBetween(row.OvulationDate, row.Start.AddDate(0, 0, row.Length))
+	return CalendarDaysBetween(row.OvulationDate, row.Start.AddDate(0, 0, row.Length)) - 1
 }
 
 // statsPhaseOccurrence identifies one phase of one completed cycle — the unit

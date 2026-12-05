@@ -121,8 +121,8 @@ func TestBuildStatsSparklineSummaryNamesAMissingLutealLine(t *testing.T) {
 	messages := map[string]string{
 		"common.days_short":             "d",
 		"stats.sparkline_minimum":       "need two",
-		"stats.sparkline_cycle_summary":  "C %d %d %s %d %s",
-		"stats.sparkline_luteal_summary": "L %d %d %s %d %s",
+		"stats.sparkline_cycle_summary":  "C %d %d %s %d %s.",
+		"stats.sparkline_luteal_summary": "L %d %d %s %d %s.",
 		"stats.sparkline_luteal_missing":  "no luteal",
 	}
 

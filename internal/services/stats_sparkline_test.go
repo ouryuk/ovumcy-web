@@ -115,7 +115,7 @@ func TestBuildStatsSparklineKeepsTheLastTwelveCycles(t *testing.T) {
 	// Thirteen 28-day cycles: the first is the one that falls off the axis.
 	starts := make([]string, 0, 14)
 	day := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	for index := 0; index < 14; index++ {
+	for range 14 {
 		starts = append(starts, day.Format("2006-01-02"))
 		day = day.AddDate(0, 0, 28)
 	}
@@ -167,17 +167,36 @@ func TestBuildStatsSparklineMeasuresTheLutealPhaseFromAnObservedOvulation(t *tes
 func TestBuildStatsSparklineLeavesAPeakOnTheFinalDayAGap(t *testing.T) {
 	t.Parallel()
 
-	// Egg-white on the last day before the next start: the resolver clamps
-	// its estimate back onto the peak day, so the "luteal phase" would be
-	// zero days long. That is the absence of a measurable phase, not a
-	// measurement, and must not be reported as a zero-length line.
+	// The second cycle runs 01-31 → 02-26. A peak on its final day (02-25):
+	// the resolver steps its estimate onto the next start and clamps it back
+	// onto the peak, leaving a one-day "phase". A peak on 02-24: the estimate
+	// lands on 02-25 and stands, still one day before the next start. Both
+	// are the arithmetic of a peak that abuts the period, not a luteal phase,
+	// and neither may be drawn as a one-day line at the bottom of the chart.
+	for _, peakDay := range []string{"2026-02-25", "2026-02-24"} {
+		logs := statscycleribbonHistory(t)
+		logs = append(logs, models.DailyLog{Date: statscycleribbonDay(t, peakDay), CervicalMucus: models.CervicalMucusEggWhite})
+		spans := buildCompletedCycleSpans(logs, time.UTC)
+		got := BuildStatsSparkline(statsSparklineOwner(), logs, spans, "en")
+
+		if got.HasLuteal {
+			t.Errorf("peak %s: a peak abutting the next start yields no luteal length, got %+v", peakDay, got.Points[1])
+		}
+	}
+}
+
+func TestObservedLutealLengthAcceptsATwoDaySpan(t *testing.T) {
+	t.Parallel()
+
+	// Peak 02-22 → estimate 02-23 → two days before the 02-26 start: the
+	// shortest span that still counts, so the floor is not one day too high.
 	logs := statscycleribbonHistory(t)
-	logs = append(logs, models.DailyLog{Date: statscycleribbonDay(t, "2026-02-25"), CervicalMucus: models.CervicalMucusEggWhite})
+	logs = append(logs, models.DailyLog{Date: statscycleribbonDay(t, "2026-02-22"), CervicalMucus: models.CervicalMucusEggWhite})
 	spans := buildCompletedCycleSpans(logs, time.UTC)
 	got := BuildStatsSparkline(statsSparklineOwner(), logs, spans, "en")
 
-	if got.HasLuteal {
-		t.Fatalf("a peak on the final cycle day yields no luteal length, got %+v", got.Points[1])
+	if !got.Points[1].HasLuteal || got.Points[1].LutealLength != 2 {
+		t.Fatalf("expected a two-day observed luteal phase, got %+v", got.Points[1])
 	}
 }
 

@@ -36,3 +36,7 @@
   runs. Its JSDoc types are checked by `tsc` (`allowJs` / `checkJs` in `tsconfig.json`)
   and it is linted as a module by a dedicated `eslint.config.mjs` block, since the rest
   of that directory is classic scripts and IIFE fragments.
+- **An observed luteal span under two days is a gap, not a point.** The egg-white
+  ovulation resolver clamps an estimate that abuts the next period start back onto its
+  peak day, which leaves a one-day "phase" that is the clamp talking. Such a cycle is
+  published as a `null` like any cycle without an observed ovulation.

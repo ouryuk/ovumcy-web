@@ -33,6 +33,15 @@ const (
 	// the card draws, matching the cycle-length chart's own window
 	// (maxStatsTrendPoints).
 	statsSparklineMaxCycles = 12
+	// observedLutealPhaseMinimumDays is the shortest span the resolvers can
+	// leave between an ovulation day and the next start that still reads as a
+	// phase. The egg-white resolver, finding its peak on one of a cycle's last
+	// two days, steps its estimate onto the final day or the next start and
+	// clamps it back onto the peak itself; either way the "luteal phase" it
+	// leaves is one day long, which is the clamp talking, not a corpus luteum.
+	// A real luteal phase is ten to sixteen days; one under two is not a
+	// measurement.
+	observedLutealPhaseMinimumDays = 2
 )
 
 // StatsSparkline is the view model of the sparkline card.
@@ -125,16 +134,17 @@ func BuildStatsSparkline(user *models.User, logs []models.DailyLog, completedCyc
 
 // observedLutealLength measures the luteal phase of one completed cycle from
 // the ovulation day its own logs locate, and reports whether there was one
-// inside the cycle at all. A day the resolver clamps onto the next start
-// (a peak on the final cycle day) yields zero luteal days, which is not a
-// phase length — it is the absence of a measurable one, so it stays a gap.
+// inside the cycle at all. A day the resolver clamps onto the cycle's last
+// one or two days (a peak right before the next start) leaves a span too
+// short to be a phase — it is the absence of a measurable one, so it stays a
+// gap rather than a one-day line at the bottom of the chart.
 func observedLutealLength(logs []models.DailyLog, cycle completedCycleSpan) (int, bool) {
 	ovulation := inferObservedOvulationDate(logs, cycle.Start, cycle.NextStart, cycle.Start.Location())
 	if ovulation.IsZero() {
 		return 0, false
 	}
 	lutealLength := CalendarDaysBetween(ovulation, cycle.NextStart)
-	if lutealLength <= 0 || lutealLength >= cycle.CycleLength {
+	if lutealLength < observedLutealPhaseMinimumDays || lutealLength >= cycle.CycleLength {
 		return 0, false
 	}
 	return lutealLength, true

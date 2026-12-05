@@ -161,6 +161,66 @@ func buildStatsBBTChartSummary(messages map[string]string, chart services.StatsB
 	return fmt.Sprintf(pattern, readingsCount, chart.Baseline, unit)
 }
 
+// mapStatsSparklineData is the payload the sparkline script reads from the
+// card's data-sparkline attribute. It carries only what the geometry needs —
+// one label, one cycle length and one optional luteal length per completed
+// cycle — and says whether the lines are drawable at all, so the script never
+// has to re-derive the minimum-cycles decision the template already made.
+// A missing luteal length is an explicit JSON null, never a zero: zero is a
+// value the line would draw.
+func mapStatsSparklineData(sparkline services.StatsSparkline) fiber.Map {
+	points := make([]fiber.Map, 0, len(sparkline.Points))
+	for _, point := range sparkline.Points {
+		entry := fiber.Map{
+			"label":        point.StartLabel,
+			"cycleLength":  point.CycleLength,
+			"lutealLength": nil,
+		}
+		if point.HasLuteal {
+			entry["lutealLength"] = point.LutealLength
+		}
+		points = append(points, entry)
+	}
+	return fiber.Map{
+		"visible":      sparkline.Visible,
+		"pointCount":   sparkline.PointCount,
+		"hasLuteal":    sparkline.HasLuteal,
+		"points":       points,
+		"cycleMin":     sparkline.CycleMin,
+		"cycleMax":     sparkline.CycleMax,
+		"cycleAverage": sparkline.CycleAverage,
+	}
+}
+
+// buildStatsSparklineSummary is the text the card shows under its lines — and,
+// with scripting off, the whole of the card. It states the two lines' ranges
+// in words so the picture is never the only way to the numbers, and names the
+// absence of a luteal line as what it is rather than leaving a silent gap.
+func buildStatsSparklineSummary(messages map[string]string, sparkline services.StatsSparkline) string {
+	if !sparkline.Visible {
+		return translateMessage(messages, "stats.sparkline_minimum")
+	}
+
+	daysShort := translateMessage(messages, "common.days_short")
+	summary := formatStatsSparklineMessage(messages, "stats.sparkline_cycle_summary", "Cycle length: %d to %d %s, average %d %s.",
+		sparkline.CycleMin, sparkline.CycleMax, daysShort, sparkline.CycleAverage, daysShort)
+	if sparkline.HasLuteal {
+		return summary + " " + formatStatsSparklineMessage(messages, "stats.sparkline_luteal_summary", "Luteal phase: %d to %d %s, average %d %s.",
+			sparkline.LutealMin, sparkline.LutealMax, daysShort, sparkline.LutealAverage, daysShort)
+	}
+	return summary + " " + translateMessage(messages, "stats.sparkline_luteal_missing")
+}
+
+// formatStatsSparklineMessage renders one catalogue pattern with its fallback,
+// in the shape buildStatsCycleChartSummary already uses.
+func formatStatsSparklineMessage(messages map[string]string, key string, fallback string, args ...any) string {
+	pattern, translated := lookupMessage(messages, key)
+	if !translated {
+		pattern = fallback
+	}
+	return fmt.Sprintf(pattern, args...)
+}
+
 func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location) (fiber.Map, error) {
 	cycleLabelPattern, translated := lookupMessage(messages, "stats.cycle_label")
 	if !translated {
@@ -181,6 +241,7 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 	}
 
 	cycleChartSummary := buildStatsCycleChartSummary(messages, viewData)
+	sparklineSummary := buildStatsSparklineSummary(messages, viewData.Sparkline)
 	bbtChartSummary := buildStatsBBTChartSummary(messages, viewData.CurrentCycleBBTChart)
 
 	data := fiber.Map{
@@ -221,6 +282,9 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		"BBTChartData":                        mapStatsBBTChartData(viewData.CurrentCycleBBTChart, messages),
 		"BBTChartPoints":                      viewData.CurrentCycleBBTChart.Points,
 		"CycleRibbon":                         viewData.CycleRibbon,
+		"Sparkline":                           viewData.Sparkline,
+		"SparklineData":                       mapStatsSparklineData(viewData.Sparkline),
+		"SparklineSummary":                    sparklineSummary,
 		"PhaseMoodInsights":                   viewData.PhaseMoodInsights,
 		"PhaseSymptomInsights":                viewData.PhaseSymptomInsights,
 		"Statements":                          viewData.Statements,

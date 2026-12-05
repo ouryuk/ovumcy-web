@@ -35,6 +35,22 @@ export default [
     }
   },
   {
+    // The one ES module under web/src/js: the Insights sparkline's pure
+    // geometry helper and its SVG renderer. Everything else there is either a
+    // classic script or an IIFE fragment concatenated into a bundle, so the
+    // block above reads them as scripts; this file is loaded with
+    // type="module" and carries `export`s.
+    files: ["web/src/js/stats-sparkline.js"],
+    ...js.configs.recommended,
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: {
+        ...globals.browser
+      }
+    }
+  },
+  {
     files: ["scripts/*.mjs"],
     ...js.configs.recommended,
     languageOptions: {

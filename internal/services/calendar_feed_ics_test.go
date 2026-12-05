@@ -484,7 +484,6 @@ func TestFoldICSLineFoldsOnRuneBoundaries(t *testing.T) {
 		"only multi-byte runes":                  strings.Repeat("ñ", 60),
 	}
 	for name, line := range cases {
-		line := line
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			folded := foldICSLine(line)

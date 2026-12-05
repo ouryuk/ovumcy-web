@@ -62,9 +62,9 @@ day?".
 
 ## Next steps
 
-- The rows now carry the inferred ovulation date *and* the shift day, which is what a per-cycle
+- ~~The rows now carry the inferred ovulation date *and* the shift day, which is what a per-cycle
   luteal-length statement needs: "your luteal phase ran 12 days in 4 of your 5 cycles" is the next
-  sentence the same rows could carry.
+  sentence the same rows could carry.~~ **Shipped** — see "Follow-up: the luteal-length statement" below.
 - The export family ships summaries only; a per-cycle shift-day column would let an owner chart the
   band outside the app, from the same rows the statement reads.
 - The JSON API's cycle-history rows still publish only the ovulation fields. Carrying the confirmed
@@ -73,3 +73,51 @@ day?".
 - The three-day band is a reading of the chart, not a clinical threshold. With more history behind an
   account it could earn a second, wider band (say ±5 days) before the "variable" wording starts
   to fire on ordinary movement.
+
+## Follow-up: the luteal-length statement (2026-12-05)
+
+**Feature improved:** the shift-timing statement above (`aec71a4b5` / `c5844fbdb`). Its "Next steps" line 1
+said the rows already carried what a per-cycle luteal-length sentence needs; this slice built that sentence.
+
+**What**
+
+- A third stats-history statement family, `luteal_length`, rendered in the same "What your history shows"
+  list directly after the shift-timing row: "Your luteal phase ran 14 days in 4 of your 5 cycles".
+- The length is measured per completed cycle from the inferred ovulation day to the day the next period
+  started, over the same `buildCycleHistoryFromLogs` rows the shift-timing statement reads.
+- Median + spread: when every measured length fits inside a three-day window (the same width as the
+  shift band) the sentence names the lower median and how many cycles ran it; a wider spread gets the
+  variability wording with the shortest and the longest length.
+- Only cycles whose temperatures dated the ovulation count (`OvulationConfirmed`); a row on the
+  length-based estimate would echo the owner's own luteal setting back. Fewer than three measured cycles,
+  or a hidden temperature field, is no statement — `data-statement-direction` backs off entirely.
+
+**How**
+
+- `internal/services/stats_history_statements.go` — `buildLutealLengthStatement`, a pure function with the
+  shift-timing builder's shape and gates; `StatsStatement.Median` (zero for every other family);
+  `statsStatementLutealBandDays = 3`; `lutealLengthOfCycle`.
+- `internal/services/stats_page_view_service.go` — built from the same rows, same visibility gate, straight
+  after the shift-timing statement.
+- `internal/templates/stats.html` — a `luteal_length` branch beside the `bbt_shift_timing` one, with
+  `data-statement-band` for both families; the steady sentence prints `Median Count Total`, the variable one
+  `BandMin BandMax Total`.
+- Locales: `stats.statement_luteal_length_{title,steady,variable}` in **all six** shipped catalogues
+  (en, de, es, fr, it, ru — the four requested plus es/ru, which `locales_parity_test.go` requires).
+- Tests: a table test in `stats_history_statements_test.go` (too little history, identical lengths, a
+  median-in-most window, a two-day spread, a variable spread, estimated ovulations ignored, estimated only);
+  a visibility gate; a page-view case that it survives suppressed predictions; a template render case
+  (steady and variable); and an API-level case reading `data-statement-{key,count,total,band,direction}`
+  back off `/stats`, plus the back-off once temperature tracking is off.
+- Changelog fragment `changelog.d/enhance-ovumcy-luteal-statement-20261205-0620.md`.
+
+**What it unlocks next**
+
+- The per-cycle shift-day **export column** is still open: the export family ships summaries only, and the
+  rows now carry everything such a column needs.
+- The **API contract change** is still open: the JSON cycle-history rows publish only the ovulation fields;
+  carrying the confirmed shift day (and now the luteal length) there is a public-contract change with its own
+  pinned spec, and belongs in its own slice.
+
+**Effort:** small — one pure function, one template branch, six locale blocks, three test files. Checks are
+CI-gated (GitHub Actions); no build, test or lint was run locally, per the operator rule.

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ovumcy/ovumcy-web/internal/models"
 )
@@ -434,5 +435,73 @@ func TestBuildCalendarFeedICSProjectsMultipleCyclesAndEscapesDescription(t *test
 	}
 	if !strings.Contains(body, `DESCRIPTION:estimate\; not advice\, really\nsecond line`) {
 		t.Fatalf("expected escaped DESCRIPTION content, got:\n%s", body)
+	}
+}
+
+// TestFoldICSLineContinuationSegmentsReserveTheSpace pins the second half of
+// RFC 5545 §3.1: the single space that begins a continuation line is part of
+// the content line, so every physical line (space included) must stay within 75
+// octets. A fold that restarts the octet count at 0 lets a continuation reach
+// 76 octets on the wire — one over the limit for a strict parser.
+func TestFoldICSLineContinuationSegmentsReserveTheSpace(t *testing.T) {
+	t.Parallel()
+
+	// 150 ASCII octets: a 75-octet first line and then 74+1. With the space
+	// reserved the second physical line is " " + 74 octets = 75.
+	folded := foldICSLine(strings.Repeat("a", 150))
+	lines := strings.Split(folded, "\r\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 physical lines, got %d: %q", len(lines), folded)
+	}
+	if got, want := len(lines[0]), 75; got != want {
+		t.Fatalf("first line = %d octets, want %d", got, want)
+	}
+	if got, want := len(lines[1]), 75; got != want {
+		t.Fatalf("continuation line (space included) = %d octets, want %d: %q", got, want, lines[1])
+	}
+	if !strings.HasPrefix(lines[1], " ") {
+		t.Fatalf("continuation line must begin with a space, got %q", lines[1])
+	}
+	if !strings.HasPrefix(lines[2], " ") {
+		t.Fatalf("second continuation line must begin with a space, got %q", lines[2])
+	}
+	if got := len("a") * 150; got != len(strings.ReplaceAll(folded, "\r\n ", "")) {
+		t.Fatalf("folding lost or added payload octets")
+	}
+}
+
+// TestFoldICSLineFoldsOnRuneBoundaries pins the UTF-8 guarantee: a multi-byte
+// rune is never split across a fold, the unfolded value round-trips byte for
+// byte, and no physical line exceeds 75 octets.
+func TestFoldICSLineFoldsOnRuneBoundaries(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"2-byte rune lands exactly on the limit": strings.Repeat("a", 73) + "é" + strings.Repeat("b", 40),
+		"2-byte rune would cross the limit":      strings.Repeat("a", 74) + "é" + strings.Repeat("b", 40),
+		"3-byte rune would cross the limit":      strings.Repeat("a", 73) + "日" + strings.Repeat("b", 40),
+		"4-byte rune would cross the limit":      strings.Repeat("a", 72) + "😀" + strings.Repeat("b", 40),
+		"only multi-byte runes":                  strings.Repeat("ñ", 60),
+	}
+	for name, line := range cases {
+		line := line
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			folded := foldICSLine(line)
+			if !utf8.ValidString(folded) {
+				t.Fatalf("folded line is not valid UTF-8: %q", folded)
+			}
+			if got := strings.ReplaceAll(folded, "\r\n ", ""); got != line {
+				t.Fatalf("unfolding did not round-trip:\n got %q\nwant %q", got, line)
+			}
+			for i, physical := range strings.Split(folded, "\r\n") {
+				if len(physical) > 75 {
+					t.Fatalf("physical line %d is %d octets (> 75): %q", i, len(physical), physical)
+				}
+				if i > 0 && !strings.HasPrefix(physical, " ") {
+					t.Fatalf("continuation line %d lacks the leading space: %q", i, physical)
+				}
+			}
+		})
 	}
 }

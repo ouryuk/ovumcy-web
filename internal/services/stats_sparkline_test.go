@@ -44,7 +44,9 @@ func TestBuildStatsSparklineIsEmptyForNoOwner(t *testing.T) {
 	if got := BuildStatsSparkline(nil, nil, spans, "en"); got.Visible || len(got.Points) != 0 || got.PointCount != 0 {
 		t.Fatalf("a nil user gets no sparkline, got %+v", got)
 	}
-	viewer := &models.User{Role: models.RoleViewer}
+	// Roles normalise to "owner" and nothing else is one, so an arbitrary
+	// non-owner role stands for every reader the page may be shown to.
+	viewer := &models.User{Role: "member"}
 	if got := BuildStatsSparkline(viewer, nil, spans, "en"); got.Visible || len(got.Points) != 0 {
 		t.Fatalf("a non-owner gets no sparkline: the luteal line is a reading of the owner's own body, got %+v", got)
 	}

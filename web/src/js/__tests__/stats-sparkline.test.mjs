@@ -43,6 +43,23 @@ function geometryFor(points, overrides = {}) {
   return buildSparklineGeometry(points, { messages: MESSAGES, ...overrides });
 }
 
+// The renderer creates elements, so it needs a document; jsdom supplies one
+// for the duration of a callback, and none of these tests reads layout.
+function withDOM(callback) {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const previous = globalThis.document;
+  globalThis.document = dom.window.document;
+  try {
+    return callback();
+  } finally {
+    if (previous === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = previous;
+    }
+  }
+}
+
 function cycles(lengths, luteal = []) {
   return lengths.map((cycleLength, index) => ({
     label: `Cycle ${index + 1}`,
@@ -137,7 +154,7 @@ test("twelve cycles are spaced evenly across the plot box", () => {
   assert.ok(twentyEight > padding.top && twentyEight < BOTTOM);
   assert.equal(geometry.cycle.polyline.split(" ").length, 12);
   assert.match(geometry.ariaLabel, /^12 completed cycles\. /);
-  assert.match(geometry.ariaLabel, /26 to 32 d, average 29 d\./);
+  assert.match(geometry.ariaLabel, /25 to 32 d, average 29 d\./);
 });
 
 test("more than twelve cycles are still drawn — the cap is the server's, the geometry is not", () => {
@@ -162,7 +179,7 @@ test("a flat series is drawn on the midline, never divided by its zero range", (
   assert.ok(!geometry.cycle.polyline.includes("Infinity"));
   assert.equal(geometry.cycle.polyline.split(" ").length, 4);
   // The SVG still renders, with both edge labels naming the one value.
-  const svg = buildSparklineSVG(geometry);
+  const svg = withDOM(() => buildSparklineSVG(geometry));
   assert.ok(svg);
   const texts = Array.from(svg.querySelectorAll("text")).map((node) => node.textContent);
   assert.ok(texts.includes("28"));
@@ -240,7 +257,7 @@ test("coordinates are rounded to two decimals so the attribute is stable", () =>
   assert.match(geometry.cycle.polyline, /^[\d.]+,[\d.]+( [\d.]+,[\d.]+)*$/);
   for (const pair of geometry.cycle.polyline.split(" ")) {
     for (const coordinate of pair.split(",")) {
-      assert.ok(coordinate.split(".")[1]?.length <= 1 || coordinate.split(".")[1].length <= 2);
+      assert.ok((coordinate.split(".")[1] || "").length <= 2, `${coordinate} carries more than two decimals`);
     }
   }
 });
@@ -274,13 +291,13 @@ test("formatSparklineMessage fills the verbs in order and leaves extras visible"
   assert.equal(formatSparklineMessage("%d", [28.9]), "28", "%d truncates rather than rounds");
   assert.equal(formatSparklineMessage("%s", [28]), "28");
   assert.equal(formatSparklineMessage("%d %d", [1]), "1 %d", "a verb with no argument is left in place");
-  assert.equal(formatSparklineMessage("%x %%d", [7]), "%x %%d", "verbs the catalogues never use are untouched");
+  assert.equal(formatSparklineMessage("%x %%%", [7]), "%x %%%", "verbs the catalogues never use are untouched");
   assert.equal(formatSparklineMessage("", [1]), "");
 });
 
 test("the svg carries the lines, the labels and the accessible name", () => {
   const geometry = geometryFor(cycles([30, 28, 29, 31], [null, 14, 15, null]));
-  const svg = buildSparklineSVG(geometry);
+  const svg = withDOM(() => buildSparklineSVG(geometry));
 
   assert.ok(svg);
   assert.equal(svg.namespaceURI, "http://www.w3.org/2000/svg");

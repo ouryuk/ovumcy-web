@@ -125,4 +125,20 @@ id = "generic-api-key"
       # next to it; a full-history scan needs the value covered regardless.
       # Never issued to an account.
       '''OVUM-ABCD-2345-EFGH''',
+
+      # SECRET_KEY-rotation test fixtures: the outgoing/incoming key pairs that
+      # internal/services/secret_rotation_service_test.go and
+      # internal/cli/rotate_secret_test.go rotate between, plus the outgoing
+      # key cmd/ovumcy/main_test.go's dispatch tests set as OLD_SECRET_KEY.
+      # Plain placeholder strings chosen only to be 32+ characters so the
+      # resolver accepts them; never a key any deployment holds. They live on
+      # the agent/adopt-ovumcy-rotate-secret-20261202-2019 branch (PR #25),
+      # which carries these same three entries in its own copy of this file;
+      # the full-history scan reads the config at the checked-out HEAD while
+      # walking every fetched ref, so every other PR fails gitleaks until that
+      # branch merges. Entry text is identical to that branch's so the merge
+      # is a no-op.
+      '''outgoing-secret-key-0123456789abcdef''',
+      '''incoming-secret-key-9876543210fedcba''',
+      '''fedcba9876543210fedcba9876543210''',
     ]

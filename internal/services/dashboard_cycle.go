@@ -63,6 +63,8 @@ type DashboardCycleContext struct {
 	FertilitySuppressed        bool
 	NextPeriodInPast           bool
 	OvulationInPast            bool
+	DisplayLutealPhaseSource        string
+	DisplayLutealPhaseMeasuredCycles int
 }
 
 type dashboardPredictionDisplay struct {
@@ -476,6 +478,8 @@ func BuildDashboardCycleContext(user *models.User, logs []models.DailyLog, stats
 		FertilitySuppressed:         fertilitySuppressed,
 		NextPeriodInPast:            dashboardNextPeriodInPast(display, today),
 		OvulationInPast:             dashboardOvulationInPast(display, today),
+	DisplayLutealPhaseSource:        stats.LutealPhaseSource,
+	DisplayLutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 	}
 }
 

@@ -116,6 +116,9 @@ type StatsOverviewResponse struct {
 	DisclaimerKey        string                   `json:"disclaimer_key"`
 
 	LutealPhasePersonalised bool `json:"luteal_phase_personalised"`
+
+	LutealPhaseSource        string `json:"luteal_phase_source"`
+	LutealPhaseMeasuredCycles int    `json:"luteal_phase_measured_cycles"`
 }
 
 // newStatsOverviewResponse maps the PUBLISHED stats — the copy
@@ -154,6 +157,9 @@ func newStatsOverviewResponse(stats services.CycleStats, suppression services.Pr
 		DisclaimerKey:        medicalDisclaimerMessageKey,
 
 		LutealPhasePersonalised: stats.LutealPhasePersonalised,
+
+	LutealPhaseSource:        stats.LutealPhaseSource,
+	LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 	}
 }
 

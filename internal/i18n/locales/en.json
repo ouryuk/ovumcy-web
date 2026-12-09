@@ -393,6 +393,7 @@
   "dashboard.ovulation_estimate": "around %s",
   "dashboard.ovulation_need_cycles": "3 completed cycles are needed before Ovumcy shows an ovulation range",
   "dashboard.ovulation_approximate": "(approximate)",
+  "dashboard.ovulation_from_own_history": "(from your own cycle history)",
   "medical.disclaimer": "Predictions are estimates, not medical advice or a method of contraception.",
   "dashboard.reminder_banner_period_today": "Period likely today",
   "dashboard.reminder_banner_period_tomorrow": "Period likely tomorrow",

@@ -393,6 +393,7 @@
   "dashboard.ovulation_estimate": "intorno al %s",
   "dashboard.ovulation_need_cycles": "Sono necessari 3 cicli completati prima che Ovumcy mostri un intervallo di ovulazione",
   "dashboard.ovulation_approximate": "(approssimativo)",
+  "dashboard.ovulation_from_own_history": "(dalla tua cronologia cicli)",
   "medical.disclaimer": "Le previsioni sono stime, non consigli medici né un metodo contraccettivo.",
   "dashboard.reminder_banner_period_today": "Ciclo probabile oggi",
   "dashboard.reminder_banner_period_tomorrow": "Ciclo probabile domani",

@@ -103,6 +103,9 @@ type predictCycleBasis struct {
 	PredictedPeriodLength   int     `json:"predicted_period_length"`
 	LutealPhase             int     `json:"luteal_phase"`
 	LutealPhasePersonalised bool    `json:"luteal_phase_personalised"`
+
+	LutealPhaseSource        string `json:"luteal_phase_source"`
+	LutealPhaseMeasuredCycles int    `json:"luteal_phase_measured_cycles"`
 }
 
 // RunPredictCommand is the operator entry point for `ovumcy predict`: a
@@ -327,6 +330,8 @@ func buildPredictDocument(user models.OperatorUserSummary, timezone string, now 
 			PredictedPeriodLength:   predictedPeriodLengthBasis(stats),
 			LutealPhase:             stats.LutealPhase,
 			LutealPhasePersonalised: stats.LutealPhasePersonalised,
+			LutealPhaseSource:        stats.LutealPhaseSource,
+			LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 		},
 		Disclaimer: predictDisclaimer,
 	}
@@ -349,8 +354,13 @@ func renderPredictTable(document PredictDocument) string {
 	}
 	fmt.Fprintf(&builder, "cycle day %d, phase %s, fertility %s\n", document.CurrentCycleDay, document.CurrentPhase, document.CurrentFertility)
 	basis := document.CycleBasis
-	fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd\n",
-		basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase)
+	if basis.LutealPhaseSource != "" {
+		fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd (%s across %d cycles)\n",
+			basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase, basis.LutealPhaseSource, basis.LutealPhaseMeasuredCycles)
+	} else {
+		fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd\n",
+			basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase)
+	}
 	fmt.Fprintf(&builder, "last period start: %s\n", document.LastPeriodStart)
 	if document.NextPeriodStart == "" {
 		builder.WriteString("projection: not predictable (irregular or too few cycles)\n")

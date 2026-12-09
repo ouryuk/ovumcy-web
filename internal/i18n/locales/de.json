@@ -393,6 +393,7 @@
   "dashboard.ovulation_estimate": "etwa %s",
   "dashboard.ovulation_need_cycles": "3 abgeschlossene Zyklen sind erforderlich, bevor Ovumcy einen Bereich für den Eisprung anzeigen kann",
   "dashboard.ovulation_approximate": "(ungefähr)",
+  "dashboard.ovulation_from_own_history": "(aus deiner eigenen Zyklushistorie)",
   "medical.disclaimer": "Vorhersagen sind Schätzungen, keine medizinische Beratung und keine Verhütungsmethode.",
   "dashboard.reminder_banner_period_today": "Periode voraussichtlich heute",
   "dashboard.reminder_banner_period_tomorrow": "Periode voraussichtlich morgen",

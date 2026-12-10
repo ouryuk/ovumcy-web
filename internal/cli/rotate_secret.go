@@ -95,10 +95,10 @@ func runRotateSecretCommand(databaseConfig db.Config, oldKey []byte, newKey []by
 	}()
 
 	service, err := services.NewSecretRotationService(bootstrap.BuildSecretRotationStore(database), oldKey, newKey)
-	if err != nil {
-		return err
+	if err == nil {
+		err = runRotateSecret(service, opts, output)
 	}
-	return runRotateSecret(service, opts, output)
+	return err
 }
 
 // validateRotateSecretKeys refuses an empty key by the name the operator set

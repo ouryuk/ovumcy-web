@@ -9,9 +9,9 @@ import (
 	"github.com/ovumcy/ovumcy-web/internal/security"
 )
 
-// SecretRotationSchema tags the JSON document `ovumcy rotate-secret --json`
+// RotationReportSchema tags the JSON document `ovumcy rotate-secret --json`
 // prints, so a consumer can pin the shape it parses.
-const SecretRotationSchema = "ovumcy-rotate-secret/v1"
+const RotationReportSchema = "ovumcy-rotate-secret/v1"
 
 // The two columns `ovumcy rotate-secret` re-encrypts, spelled as the report and
 // the unreadable error name them. They are the only two fields encrypted at
@@ -21,8 +21,8 @@ const SecretRotationSchema = "ovumcy-rotate-secret/v1"
 // rotation by design and is deliberately out of this pass's reach.
 const (
 	// #nosec G101 -- a database column name, not a credential; it must stay the literal users.totp_secret so the unreadable error can name the column.
-	SecretRotationColumnTOTPSecret = "totp_secret"
-	SecretRotationColumnWebhookURL = "webhook_url"
+	RotationColumnTOTP    = "totp_secret"
+	RotationColumnWebhook = "webhook_url"
 )
 
 // ErrRotationKeysMissing is returned when either key is empty. Named and
@@ -143,20 +143,7 @@ func NewSecretRotationService(store SecretRotationStore, oldKey []byte, newKey [
 // because the point of this pass is to show the operator what --apply would
 // trip over before it does.
 func (service *SecretRotationService) Inspect(ctx context.Context) (SecretRotationReport, error) {
-	rows, err := service.store.LoadSecretRotationRows(ctx)
-	if err != nil {
-		return SecretRotationReport{}, fmt.Errorf("secret rotation: load stored fields: %w", err)
-	}
-
-	report := SecretRotationReport{Schema: SecretRotationSchema}
-	for _, row := range rows {
-		// The inspection pass takes no transaction, so classifyRow has no
-		// refusing branch today; a future one must still surface, not vanish.
-		if err := service.classifyRow(ctx, &report, row, nil); err != nil {
-			return SecretRotationReport{}, err
-		}
-	}
-	return report, nil
+	return service.classifyStored(ctx, service.store.LoadSecretRotationRows, nil)
 }
 
 // Apply re-encrypts every field that opens under the old key, inside ONE
@@ -167,21 +154,32 @@ func (service *SecretRotationService) Inspect(ctx context.Context) (SecretRotati
 // wrapping ErrSecretRotationUnreadable is returned, naming only the user id
 // and column.
 func (service *SecretRotationService) Apply(ctx context.Context) (SecretRotationReport, error) {
-	report := SecretRotationReport{Schema: SecretRotationSchema, Applied: true}
+	var report SecretRotationReport
 	err := service.store.InTransaction(ctx, func(transaction SecretRotationTransaction) error {
-		rows, err := transaction.LoadSecretRotationRows(ctx)
-		if err != nil {
-			return fmt.Errorf("secret rotation: load stored fields: %w", err)
-		}
-		for _, row := range rows {
-			if err := service.classifyRow(ctx, &report, row, transaction); err != nil {
-				return err
-			}
-		}
-		return nil
+		var err error
+		report, err = service.classifyStored(ctx, transaction.LoadSecretRotationRows, transaction)
+		return err
 	})
 	if err != nil {
 		return SecretRotationReport{}, err
+	}
+	return report, nil
+}
+
+// classifyStored is the pass both entry points share: it loads the stored
+// fields through load and classifies each row, rewriting only when a
+// transaction is present. Any error yields an empty report.
+func (service *SecretRotationService) classifyStored(ctx context.Context, load func(context.Context) ([]SecretRotationRow, error), transaction SecretRotationTransaction) (SecretRotationReport, error) {
+	rows, err := load(ctx)
+	if err != nil {
+		return SecretRotationReport{}, fmt.Errorf("secret rotation: load stored fields: %w", err)
+	}
+
+	report := SecretRotationReport{Schema: RotationReportSchema, Applied: transaction != nil}
+	for _, row := range rows {
+		if err := service.classifyRow(ctx, &report, row, transaction); err != nil {
+			return SecretRotationReport{}, err
+		}
 	}
 	return report, nil
 }
@@ -190,10 +188,10 @@ func (service *SecretRotationService) Apply(ctx context.Context) (SecretRotation
 // transaction it only counts (the inspection pass); with a transaction it
 // also performs the rewrite and refuses on an unreadable field.
 func (service *SecretRotationService) classifyRow(ctx context.Context, report *SecretRotationReport, row SecretRotationRow, transaction SecretRotationTransaction) error {
-	if err := service.classifyField(ctx, report, row.ID, SecretRotationColumnTOTPSecret, row.TOTPSecret, aadForTOTPSecret(row.ID), transaction); err != nil {
+	if err := service.classifyField(ctx, report, row.ID, RotationColumnTOTP, row.TOTPSecret, aadForTOTPSecret(row.ID), transaction); err != nil {
 		return err
 	}
-	return service.classifyField(ctx, report, row.ID, SecretRotationColumnWebhookURL, row.WebhookURL, aadForWebhookURL(row.ID), transaction)
+	return service.classifyField(ctx, report, row.ID, RotationColumnWebhook, row.WebhookURL, aadForWebhookURL(row.ID), transaction)
 }
 
 // classifyField classifies one field, counts it on report and — when a
@@ -209,9 +207,9 @@ func (service *SecretRotationService) classifyField(ctx context.Context, report 
 
 	var counts *secretRotationColumnCounts
 	switch column {
-	case SecretRotationColumnTOTPSecret:
+	case RotationColumnTOTP:
 		counts = &secretRotationColumnCounts{toRotate: &report.TOTPToRotate, legacyUpgraded: &report.TOTPLegacyUpgraded, alreadyNew: &report.TOTPAlreadyNew}
-	case SecretRotationColumnWebhookURL:
+	case RotationColumnWebhook:
 		counts = &secretRotationColumnCounts{toRotate: &report.WebhookToRotate, legacyUpgraded: &report.WebhookLegacyUpgraded, alreadyNew: &report.WebhookAlreadyNew}
 	// codecov:ignore:start -- defensive: the two columns are named by the
 	// caller (classifyRow) from the constants above; no other column reaches here.
@@ -267,11 +265,11 @@ func (service *SecretRotationService) rewrite(ctx context.Context, transaction S
 	}
 	// codecov:ignore:end
 	switch column {
-	case SecretRotationColumnTOTPSecret:
+	case RotationColumnTOTP:
 		if err := transaction.UpdateTOTPSecretCiphertext(ctx, userID, ciphertext); err != nil {
 			return fmt.Errorf("secret rotation: write %s for user_id=%d: %w", column, userID, err)
 		}
-	case SecretRotationColumnWebhookURL:
+	case RotationColumnWebhook:
 		if err := transaction.UpdateWebhookURLCiphertext(ctx, userID, ciphertext); err != nil {
 			return fmt.Errorf("secret rotation: write %s for user_id=%d: %w", column, userID, err)
 		}

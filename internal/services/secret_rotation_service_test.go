@@ -26,11 +26,11 @@ const (
 // every row — including rows rewritten before the failing one — untouched,
 // which is the property the real store gets from a database transaction.
 type memorySecretRotationStore struct {
-	rows          map[uint]SecretRotationRow
-	transactions  int
-	writes        int
-	committed     bool
-	rolledBack    bool
+	rows         map[uint]SecretRotationRow
+	transactions int
+	writes       int
+	committed    bool
+	rolledBack   bool
 }
 
 func newMemorySecretRotationStore(rows ...SecretRotationRow) *memorySecretRotationStore {
@@ -206,8 +206,8 @@ func TestSecretRotationServiceInspectCountsAndWritesNothing(t *testing.T) {
 		t.Fatalf("Inspect() error: %v", err)
 	}
 
-	if report.Schema != SecretRotationSchema || report.Applied {
-		t.Fatalf("Inspect() report header = %+v, want schema %s and applied=false", report, SecretRotationSchema)
+	if report.Schema != RotationReportSchema || report.Applied {
+		t.Fatalf("Inspect() report header = %+v, want schema %s and applied=false", report, RotationReportSchema)
 	}
 	if report.TOTPToRotate != 1 || report.WebhookToRotate != 2 {
 		t.Fatalf("to_rotate counts = totp %d webhook %d, want 1 and 2", report.TOTPToRotate, report.WebhookToRotate)
@@ -424,7 +424,7 @@ func TestSecretRotationServiceRollsBackCompletelyOnAnUnreadableRow(t *testing.T)
 	if inspect.UnreadableFields != 1 || len(inspect.Unreadable) != 1 {
 		t.Fatalf("Inspect() unreadable = %+v, want exactly one named field", inspect.Unreadable)
 	}
-	if inspect.Unreadable[0].UserID != 3 || inspect.Unreadable[0].Column != SecretRotationColumnWebhookURL {
+	if inspect.Unreadable[0].UserID != 3 || inspect.Unreadable[0].Column != RotationColumnWebhook {
 		t.Fatalf("Inspect() named %+v, want user 3 webhook_url", inspect.Unreadable[0])
 	}
 	if inspect.WebhookToRotate != 2 {
@@ -435,7 +435,7 @@ func TestSecretRotationServiceRollsBackCompletelyOnAnUnreadableRow(t *testing.T)
 	if !errors.Is(err, ErrSecretRotationUnreadable) {
 		t.Fatalf("Apply() err = %v, want ErrSecretRotationUnreadable", err)
 	}
-	if !strings.Contains(err.Error(), "user_id=3") || !strings.Contains(err.Error(), SecretRotationColumnWebhookURL) {
+	if !strings.Contains(err.Error(), "user_id=3") || !strings.Contains(err.Error(), RotationColumnWebhook) {
 		t.Fatalf("Apply() error must name the user id and column, got %q", err.Error())
 	}
 	for _, secret := range []string{rotationTOTP, rotationURL, "not-a-ciphertext", rotationOldKey, rotationNewKey} {
@@ -475,7 +475,7 @@ func TestSecretRotationServiceRollsBackWhenACiphertextBelongsToAnotherRow(t *tes
 		t.Fatalf("new service: %v", err)
 	}
 	_, err = service.Apply(context.Background())
-	if !errors.Is(err, ErrSecretRotationUnreadable) || !strings.Contains(err.Error(), "user_id=2") || !strings.Contains(err.Error(), SecretRotationColumnTOTPSecret) {
+	if !errors.Is(err, ErrSecretRotationUnreadable) || !strings.Contains(err.Error(), "user_id=2") || !strings.Contains(err.Error(), RotationColumnTOTP) {
 		t.Fatalf("a swapped ciphertext must be refused naming user 2 totp_secret, got %v", err)
 	}
 	if !store.rolledBack || store.committed {
@@ -544,21 +544,21 @@ type writeFailingSecretRotationTransaction struct {
 }
 
 func (transaction *writeFailingSecretRotationTransaction) UpdateTOTPSecretCiphertext(_ context.Context, userID uint, _ string) error {
-	if transaction.failColumn == SecretRotationColumnTOTPSecret {
+	if transaction.failColumn == RotationColumnTOTP {
 		return transaction.err
 	}
 	return transaction.SecretRotationTransaction.UpdateTOTPSecretCiphertext(context.Background(), userID, "unused-totp")
 }
 
 func (transaction *writeFailingSecretRotationTransaction) UpdateWebhookURLCiphertext(_ context.Context, userID uint, _ string) error {
-	if transaction.failColumn == SecretRotationColumnWebhookURL {
+	if transaction.failColumn == RotationColumnWebhook {
 		return transaction.err
 	}
 	return transaction.SecretRotationTransaction.UpdateWebhookURLCiphertext(context.Background(), userID, "unused-webhook")
 }
 
 func TestSecretRotationServiceApplySurfacesAWriteFailurePerColumn(t *testing.T) {
-	for _, column := range []string{SecretRotationColumnTOTPSecret, SecretRotationColumnWebhookURL} {
+	for _, column := range []string{RotationColumnTOTP, RotationColumnWebhook} {
 		t.Run(column, func(t *testing.T) {
 			memory := newMemorySecretRotationStore(SecretRotationRow{
 				ID:         1,

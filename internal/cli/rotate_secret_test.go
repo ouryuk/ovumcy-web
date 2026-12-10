@@ -215,8 +215,12 @@ type rotateCLINoopTOTPRepo struct{}
 func (*rotateCLINoopTOTPRepo) UpdateTOTPFieldsAndRevokeSessions(context.Context, uint, string, bool) error {
 	return nil
 }
-func (*rotateCLINoopTOTPRepo) UpdateTOTPSecretCiphertext(context.Context, uint, string) error { return nil }
-func (*rotateCLINoopTOTPRepo) ClaimTOTPStep(context.Context, uint, int64) (bool, error) { return true, nil }
+func (*rotateCLINoopTOTPRepo) UpdateTOTPSecretCiphertext(context.Context, uint, string) error {
+	return nil
+}
+func (*rotateCLINoopTOTPRepo) ClaimTOTPStep(context.Context, uint, int64) (bool, error) {
+	return true, nil
+}
 
 func requireRotateCLITOTPVerifiesUnder(t *testing.T, key string, user models.User, wantVerify bool) {
 	t.Helper()
@@ -525,7 +529,7 @@ func TestRunRotateSecretDefaultsToStdoutWhenNoWriterIsGiven(t *testing.T) {
 	os.Stdout = writeEnd
 	t.Cleanup(func() { os.Stdout = original })
 
-	service := &stubRotateSecretRunner{report: services.SecretRotationReport{Schema: services.SecretRotationSchema, TOTPToRotate: 1}}
+	service := &stubRotateSecretRunner{report: services.SecretRotationReport{Schema: services.RotationReportSchema, TOTPToRotate: 1}}
 	if err := runRotateSecret(service, rotateSecretOptions{}, nil); err != nil {
 		t.Fatalf("runRotateSecret() error: %v", err)
 	}

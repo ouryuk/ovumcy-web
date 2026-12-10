@@ -73,7 +73,7 @@ func seedVisitSummaryOwner(t *testing.T, app *fiber.App, database *gorm.DB, emai
 	user.DisplayName = "Visit Summary Owner"
 	for _, daysBack := range []int{90, 62, 34, 6} {
 		start := services.AddCalendarDays(today, -daysBack, time.UTC)
-		for offset := 0; offset < 4; offset++ {
+		for offset := range 4 {
 			seedStatsOverviewLog(t, database, models.DailyLog{
 				UserID:     user.ID,
 				Date:       services.AddCalendarDays(start, offset, time.UTC),

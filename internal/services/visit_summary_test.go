@@ -221,3 +221,43 @@ func TestVisitSummaryPassesTheReadErrorThrough(t *testing.T) {
 		t.Fatal("expected the repository error to be returned")
 	}
 }
+
+func TestVisitSummaryNilLocationAndNilUserAreSafe(t *testing.T) {
+	service, _ := newVisitSummaryService(visitSummaryLogs(), nil)
+
+	if _, err := service.BuildVisitSummary(context.Background(), visitSummaryUser(), nil, nil, visitSummaryNow(), nil); err != nil {
+		t.Fatalf("a nil location falls back to UTC: %v", err)
+	}
+	summary, err := service.BuildVisitSummary(context.Background(), nil, nil, nil, visitSummaryNow(), time.UTC)
+	if err != nil || summary.CycleCount != 0 || summary.Cycles == nil {
+		t.Fatalf("a nil user yields an empty summary, got %+v, %v", summary, err)
+	}
+}
+
+func TestVisitSummaryTextNamesEachOvulationSourceAndLutealBasis(t *testing.T) {
+	day := time.Date(2026, time.February, 2, 0, 0, 0, 0, time.UTC)
+	summary := VisitSummary{
+		CycleCount: 3,
+		Cycles: []VisitSummaryCycle{
+			{Start: day, Length: 28, PeriodLength: 4, OvulationDate: day.AddDate(0, 0, 14), OvulationConfirmed: true},
+			{Start: day.AddDate(0, 0, 28), Length: 30, OvulationDate: day.AddDate(0, 0, 44), OvulationEstimated: true},
+			{Start: day.AddDate(0, 0, 58), Length: 26, PeriodLength: 3},
+		},
+		LutealPhase: 13, LutealPhaseSource: LutealPhaseSourceMeasured, LutealPhaseMeasuredCycles: 3,
+	}
+	text := FormatVisitSummaryText(summary, visitSummaryNow())
+	for _, want := range []string{"2026-02-16 (confirmed by temperature)", "2026-03-18 (estimated)", "not identified", "Luteal phase basis: 13 days, measured across 3 completed cycles"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("text sheet is missing %q:\n%s", want, text)
+		}
+	}
+
+	inferred := VisitSummary{LutealPhase: 12, LutealPhaseSource: LutealPhaseSourceInferred}
+	if text := FormatVisitSummaryText(inferred, visitSummaryNow()); !strings.Contains(text, "12 days, inferred from logged temperature or mucus") {
+		t.Fatalf("inferred luteal basis not named:\n%s", text)
+	}
+	bounded := VisitSummary{To: day, HasTo: true}
+	if text := FormatVisitSummaryText(bounded, visitSummaryNow()); !strings.Contains(text, "Range: first recorded cycle to 2026-02-02") || !strings.Contains(text, "No completed cycle began in this range.") {
+		t.Fatalf("an up-to range with no cycle did not read as the empty case:\n%s", text)
+	}
+}

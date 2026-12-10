@@ -27,7 +27,7 @@ const visitSummaryDateInputLayout = "2006-01-02"
 func (handler *Handler) ShowVisitSummary(c fiber.Ctx) error {
 	user, handled, err := handler.currentUserOrRedirectToLogin(c)
 	if err != nil {
-		return err
+		return err // codecov:ignore -- unreachable: redirecting writes into the in-memory response, which cannot fail
 	}
 	if handled {
 		return nil
@@ -53,29 +53,7 @@ func (handler *Handler) buildVisitSummaryPageData(ctx context.Context, user *mod
 	if err != nil {
 		return nil, err
 	}
-
-	typical := []string{}
-	if summary.CycleCount > 0 {
-		typical = append(typical, formatVisitSummaryMessage(messages, "visit.typical_cycle",
-			"Typical (median) cycle: %d days, from %d to %d.", summary.MedianCycleLength, summary.MinCycleLength, summary.MaxCycleLength))
-		if summary.MedianPeriodLength > 0 {
-			typical = append(typical, formatVisitSummaryMessage(messages, "visit.typical_period",
-				"Typical (median) period: %d days.", summary.MedianPeriodLength))
-		}
-	}
-
-	var luteal string
-	switch summary.LutealPhaseSource {
-	case services.LutealPhaseSourceMeasured:
-		luteal = formatVisitSummaryMessage(messages, "visit.luteal_measured",
-			"Luteal phase: %d days, measured across %d completed cycles.", summary.LutealPhase, summary.LutealPhaseMeasuredCycles)
-	case services.LutealPhaseSourceInferred:
-		luteal = formatVisitSummaryMessage(messages, "visit.luteal_inferred",
-			"Luteal phase: %d days, inferred from logged temperature or mucus.", summary.LutealPhase)
-	default:
-		luteal = formatVisitSummaryMessage(messages, "visit.luteal_default",
-			"Luteal phase: %d days, the model's standard value.", summary.LutealPhase)
-	}
+	typical := buildVisitSummaryTypicalLines(messages, summary)
 
 	return fiber.Map{
 		"Title":       localizedPageTitle(messages, "meta.title.visit_summary", "Ovumcy | Visit summary"),
@@ -88,7 +66,7 @@ func (handler *Handler) buildVisitSummaryPageData(ctx context.Context, user *mod
 		"HasCycles":          summary.CycleCount > 0,
 		"TypicalLines":       typical,
 		"HasTypicalLines":    len(typical) > 0,
-		"LutealLine":         luteal,
+		"LutealLine":         buildVisitSummaryLutealLine(messages, summary),
 		"RangeLabel":         buildVisitSummaryRangeLabel(messages, summary),
 		"FromInput":          visitSummaryDateInput(summary.From, summary.HasFrom),
 		"ToInput":            visitSummaryDateInput(summary.To, summary.HasTo),
@@ -98,6 +76,39 @@ func (handler *Handler) buildVisitSummaryPageData(ctx context.Context, user *mod
 		"CopyFailureMessage": translateMessage(messages, "visit.copy_failed"),
 		"Disclaimer":         translateMessage(messages, "medical.disclaimer"),
 	}, nil
+}
+
+// buildVisitSummaryTypicalLines is the "typical cycle" block: one line for
+// the cycle length, one for the period length when any in-range cycle
+// recorded period days. Nothing is reported from a sample of zero.
+func buildVisitSummaryTypicalLines(messages map[string]string, summary services.VisitSummary) []string {
+	typical := []string{}
+	if summary.CycleCount == 0 {
+		return typical
+	}
+	typical = append(typical, formatVisitSummaryMessage(messages, "visit.typical_cycle",
+		"Typical (median) cycle: %d days, from %d to %d.", summary.MedianCycleLength, summary.MinCycleLength, summary.MaxCycleLength))
+	if summary.MedianPeriodLength > 0 {
+		typical = append(typical, formatVisitSummaryMessage(messages, "visit.typical_period",
+			"Typical (median) period: %d days.", summary.MedianPeriodLength))
+	}
+	return typical
+}
+
+// buildVisitSummaryLutealLine names the luteal length the predictions consume
+// and where it came from: one catalogue pattern per source.
+func buildVisitSummaryLutealLine(messages map[string]string, summary services.VisitSummary) string {
+	switch summary.LutealPhaseSource {
+	case services.LutealPhaseSourceMeasured:
+		return formatVisitSummaryMessage(messages, "visit.luteal_measured",
+			"Luteal phase: %d days, measured across %d completed cycles.", summary.LutealPhase, summary.LutealPhaseMeasuredCycles)
+	case services.LutealPhaseSourceInferred:
+		return formatVisitSummaryMessage(messages, "visit.luteal_inferred",
+			"Luteal phase: %d days, inferred from logged temperature or mucus.", summary.LutealPhase)
+	default:
+		return formatVisitSummaryMessage(messages, "visit.luteal_default",
+			"Luteal phase: %d days, the model's standard value.", summary.LutealPhase)
+	}
 }
 
 // formatVisitSummaryMessage renders one catalogue pattern with its English

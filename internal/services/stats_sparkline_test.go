@@ -188,10 +188,10 @@ func TestBuildStatsSparklineLeavesAPeakOnTheFinalDayAGap(t *testing.T) {
 func TestObservedLutealLengthAcceptsATwoDaySpan(t *testing.T) {
 	t.Parallel()
 
-	// Peak 02-22 → estimate 02-23 → two days before the 02-26 start: the
+	// Peak 02-23 → estimate 02-24 → two days before the 02-26 start: the
 	// shortest span that still counts, so the floor is not one day too high.
 	logs := statscycleribbonHistory(t)
-	logs = append(logs, models.DailyLog{Date: statscycleribbonDay(t, "2026-02-22"), CervicalMucus: models.CervicalMucusEggWhite})
+	logs = append(logs, models.DailyLog{Date: statscycleribbonDay(t, "2026-02-23"), CervicalMucus: models.CervicalMucusEggWhite})
 	spans := buildCompletedCycleSpans(logs, time.UTC)
 	got := BuildStatsSparkline(statsSparklineOwner(), logs, spans, "en")
 

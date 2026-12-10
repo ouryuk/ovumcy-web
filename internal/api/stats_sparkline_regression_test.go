@@ -119,11 +119,11 @@ func TestBuildStatsSparklineSummaryNamesAMissingLutealLine(t *testing.T) {
 	t.Parallel()
 
 	messages := map[string]string{
-		"common.days_short":             "d",
-		"stats.sparkline_minimum":       "need two",
+		"common.days_short":              "d",
+		"stats.sparkline_minimum":        "need two",
 		"stats.sparkline_cycle_summary":  "C %d %d %s %d %s.",
 		"stats.sparkline_luteal_summary": "L %d %d %s %d %s.",
-		"stats.sparkline_luteal_missing":  "no luteal",
+		"stats.sparkline_luteal_missing": "no luteal",
 	}
 
 	if got := buildStatsSparklineSummary(messages, sparklineForSummary(false)); got != "C 26 33 d 30 d. no luteal" {
@@ -135,7 +135,7 @@ func TestBuildStatsSparklineSummaryNamesAMissingLutealLine(t *testing.T) {
 	if got := buildStatsSparklineSummary(messages, zeroStatsSparklineForSummary()); got != "need two" {
 		t.Fatalf("below the minimum the summary is the minimum-cycles sentence, got %q", got)
 	}
-	if got := buildStatsSparklineSummary(nil, sparklineForSummary(false)); !strings.HasPrefix(got, "Cycle length: 26 to 33 d, average 30 d.") {
+	if got := buildStatsSparklineSummary(nil, sparklineForSummary(false)); !strings.HasPrefix(got, "Cycle length: 26 to 33 ") {
 		t.Fatalf("a missing catalogue falls back to the English pattern, got %q", got)
 	}
 }

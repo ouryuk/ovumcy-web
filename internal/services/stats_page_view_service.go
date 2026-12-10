@@ -31,6 +31,9 @@ type StatsSymptomCountViewData struct {
 }
 
 type StatsPageViewData struct {
+	// CycleHistory is the completed-cycle list GET /api/v1/stats/cycles
+	// publishes, derived from the same logs as every aggregate beside it.
+	CycleHistory                      []CycleHistoryEntry
 	Stats                             CycleStats
 	ChartData                         StatsChartViewData
 	ChartBaseline                     int
@@ -165,6 +168,7 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	sparkline := BuildStatsSparkline(user, baseData.logs, buildCompletedCycleSpans(baseData.logs, location), language)
 
 	return StatsPageViewData{
+		CycleHistory:                        buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location),
 		Stats:                               publishedStats,
 		ChartData:                           baseData.chartData,
 		ChartBaseline:                       baseData.chartBaseline,
@@ -271,6 +275,27 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	// the statement about their own cycle lengths.
 	if trend, ok := buildCycleLengthTrendStatement(completedCycleLengths); ok {
 		insights.statements = append(insights.statements, trend)
+	}
+	// The shift-timing statement reads the same cycle-history rows the history
+	// list and the JSON API serve, so the section cannot name a different
+	// shift day than those rows do. It is recorded history — temperatures the
+	// owner logged, never a projection — so it is built before the symptom
+	// catalogue check below and it survives a suppressed prediction.
+	if statement, ok := buildBBTShiftTimingStatement(
+		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		TrackingVisibilityForUser(user),
+	); ok {
+		insights.statements = append(insights.statements, statement)
+	}
+	// The luteal-length statement reads the same rows again, from the other
+	// end: the inferred ovulation day to the next cycle start. Same rows, same
+	// visibility gate, so it sits beside the shift-timing sentence and says
+	// nothing when that one has nothing to measure.
+	if statement, ok := buildLutealLengthStatement(
+		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		TrackingVisibilityForUser(user),
+	); ok {
+		insights.statements = append(insights.statements, statement)
 	}
 	if service.symptoms == nil {
 		return insights, nil

@@ -120,10 +120,10 @@ func BuildStatsSparkline(user *models.User, logs []models.DailyLog, completedCyc
 	}
 
 	sparkline := StatsSparkline{
-		Visible:   true,
+		Visible:    true,
 		PointCount: len(points),
-		Points:    points,
-		HasLuteal: hasLuteal,
+		Points:     points,
+		HasLuteal:  hasLuteal,
 	}
 	sparkline.CycleMin, sparkline.CycleMax, sparkline.CycleAverage = summarizeSparklineLengths(points, false)
 	if hasLuteal {

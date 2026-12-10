@@ -304,6 +304,8 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		"CycleChartSummary":                   cycleChartSummary,
 		"BBTChartSummary":                     bbtChartSummary,
 		"IsOwner":                             viewData.IsOwner,
+		"CycleHistory":                        viewData.CycleHistory,
+		"HasCycleHistory":                     len(viewData.CycleHistory) > 0,
 	}
 	return data, nil
 }

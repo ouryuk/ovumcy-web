@@ -372,6 +372,22 @@ export function buildSparklineGeometry(points, overrides) {
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 /**
+ * Applies declarations through the CSSOM. The page's CSP (style-src 'self')
+ * refuses a style attribute set as markup, but not a property set here.
+ *
+ * @param {SVGElement} element
+ * @param {string} declarations Semicolon-separated "property: value" pairs.
+ */
+function applyStyle(element, declarations) {
+  for (const declaration of declarations.split(";")) {
+    const colon = declaration.indexOf(":");
+    if (colon > 0) {
+      element.style.setProperty(declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim());
+    }
+  }
+}
+
+/**
  * Creates one SVG element with the given attributes.
  *
  * @param {string} name
@@ -381,7 +397,11 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 function svgElement(name, attributes) {
   const element = document.createElementNS(SVG_NAMESPACE, name);
   for (const [key, value] of Object.entries(attributes || {})) {
-    element.setAttribute(key, value);
+    if (key === "style") {
+      applyStyle(element, value);
+    } else {
+      element.setAttribute(key, value);
+    }
   }
   return element;
 }

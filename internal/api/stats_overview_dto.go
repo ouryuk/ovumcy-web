@@ -117,7 +117,7 @@ type StatsOverviewResponse struct {
 
 	LutealPhasePersonalised bool `json:"luteal_phase_personalised"`
 
-	LutealPhaseSource        string `json:"luteal_phase_source"`
+	LutealPhaseSource         string `json:"luteal_phase_source"`
 	LutealPhaseMeasuredCycles int    `json:"luteal_phase_measured_cycles"`
 }
 
@@ -158,8 +158,8 @@ func newStatsOverviewResponse(stats services.CycleStats, suppression services.Pr
 
 		LutealPhasePersonalised: stats.LutealPhasePersonalised,
 
-	LutealPhaseSource:        stats.LutealPhaseSource,
-	LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
+		LutealPhaseSource:         stats.LutealPhaseSource,
+		LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 	}
 }
 

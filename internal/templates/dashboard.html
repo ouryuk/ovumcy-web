@@ -109,7 +109,7 @@
                      arithmetic, so the marker says nothing about it, and a
                      recorded shift captioned "approximately" reads as the app
                      doubting a reading the owner took. */}}
-                  {{printf (t .Messages "dashboard.ovulation_estimate") (formatLocalizedDate .Lang .DisplayOvulationDate "display")}}{{if and (not .DisplayOvulationExact) (not .DisplayOvulationConfirmed)}} <span class="journal-muted" data-dashboard-ovulation-approximate>{{t .Messages "dashboard.ovulation_approximate"}}</span>{{end}}{{if eq .DisplayLutealPhaseSource "measured"}} <span class="journal-muted" data-dashboard-ovulation-source>{{t .Messages "dashboard.ovulation_from_own_history"}}</span>{{end}}
+                  {{printf (t .Messages "dashboard.ovulation_estimate") (formatLocalizedDate .Lang .DisplayOvulationDate "display")}}{{if and (not .DisplayOvulationExact) (not .DisplayOvulationConfirmed)}} <span class="journal-muted" data-dashboard-ovulation-approximate>{{t .Messages "dashboard.ovulation_approximate"}}</span>{{end}}{{if and (eq .DisplayLutealPhaseSource "measured") (not .DisplayOvulationConfirmed)}} <span class="journal-muted">{{t .Messages "dashboard.ovulation_from_own_history"}}</span>{{end}}
                 {{end}}
               </span>
             </span>
@@ -199,7 +199,7 @@
       {{if and .IsOwner .ShowReminderBanner}}
       <p class="dashboard-status-notice text-sm" data-dashboard-reminder-banner data-reminder-banner-key="{{.ReminderBannerTitleKey}}">
         {{if .ReminderBannerCountable}}{{printf (tn .Messages .Lang .ReminderBannerTitleKey .ReminderBannerDaysUntil) .ReminderBannerDaysUntil}}{{else}}{{t .Messages .ReminderBannerTitleKey}}{{end}}
-        {{if .ReminderBannerApproximate}} <span class="journal-muted" data-dashboard-ovulation-approximate>{{t .Messages "dashboard.ovulation_approximate"}}</span>{{end}}{{if eq .DisplayLutealPhaseSource "measured"}} <span class="journal-muted" data-dashboard-ovulation-source>{{t .Messages "dashboard.ovulation_from_own_history"}}</span>{{end}}
+        {{if .ReminderBannerApproximate}} <span class="journal-muted" data-dashboard-ovulation-approximate>{{t .Messages "dashboard.ovulation_approximate"}}</span>{{end}}
       </p>
       {{end}}
 

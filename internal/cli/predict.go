@@ -104,7 +104,7 @@ type predictCycleBasis struct {
 	LutealPhase             int     `json:"luteal_phase"`
 	LutealPhasePersonalised bool    `json:"luteal_phase_personalised"`
 
-	LutealPhaseSource        string `json:"luteal_phase_source"`
+	LutealPhaseSource         string `json:"luteal_phase_source"`
 	LutealPhaseMeasuredCycles int    `json:"luteal_phase_measured_cycles"`
 }
 
@@ -323,14 +323,14 @@ func buildPredictDocument(user models.OperatorUserSummary, timezone string, now 
 		FertilityWindowEnd:   predictDate(stats.FertilityWindowEnd),
 		OvulationExact:       stats.OvulationExact,
 		CycleBasis: predictCycleBasis{
-			CompletedCycles:         stats.CompletedCycleCount,
-			AverageCycleLength:      stats.AverageCycleLength,
-			MedianCycleLength:       stats.MedianCycleLength,
-			PredictedCycleLength:    predictedCycleLengthBasis(stats),
-			PredictedPeriodLength:   predictedPeriodLengthBasis(stats),
-			LutealPhase:             stats.LutealPhase,
-			LutealPhasePersonalised: stats.LutealPhasePersonalised,
-			LutealPhaseSource:        stats.LutealPhaseSource,
+			CompletedCycles:           stats.CompletedCycleCount,
+			AverageCycleLength:        stats.AverageCycleLength,
+			MedianCycleLength:         stats.MedianCycleLength,
+			PredictedCycleLength:      predictedCycleLengthBasis(stats),
+			PredictedPeriodLength:     predictedPeriodLengthBasis(stats),
+			LutealPhase:               stats.LutealPhase,
+			LutealPhasePersonalised:   stats.LutealPhasePersonalised,
+			LutealPhaseSource:         stats.LutealPhaseSource,
 			LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 		},
 		Disclaimer: predictDisclaimer,

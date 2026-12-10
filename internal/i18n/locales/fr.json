@@ -535,6 +535,7 @@
   "dashboard.ovulation_estimate": "vers le %s",
   "dashboard.ovulation_need_cycles": "3 cycles terminés sont nécessaires avant qu'Ovumcy affiche une plage d'ovulation",
   "dashboard.ovulation_approximate": "(approximatif)",
+  "dashboard.ovulation_from_own_history": "(d'après votre propre historique de cycles)",
   "medical.disclaimer": "Les prédictions sont des estimations, pas un avis médical ni une méthode de contraception.",
   "dashboard.reminder_banner_period_today": "Règles probables aujourd'hui",
   "dashboard.reminder_banner_period_tomorrow": "Règles probables demain",

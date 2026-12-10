@@ -69,6 +69,7 @@ jobs:
     # `:latest` differ only in that list.
     if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       # `actions: read` and `checks: read` are the whole of the widening, and
       # both live here, not on the publish job below, which keeps exactly the
@@ -327,6 +328,7 @@ jobs:
     # therefore blocks the publish rather than waving it past.
     if: ${{ !cancelled() && (needs.verify-release-tag.result == 'success' || (needs.verify-release-tag.result == 'skipped' && github.ref_type != 'tag')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       artifact-metadata: write
       attestations: write

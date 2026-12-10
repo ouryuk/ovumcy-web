@@ -13,6 +13,7 @@ jobs:
   # The job id is the status-check context name; keep it stable.
   changelog-fragment:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
       # The gate runs on pull requests only, and not on dependency bumps: the
       # bot cannot write a fragment, and a bump has never carried one here —

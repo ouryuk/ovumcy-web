@@ -134,6 +134,7 @@ jobs:
     needs: mutation-baseline
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:

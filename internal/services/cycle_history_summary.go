@@ -144,7 +144,10 @@ const (
 // order-independent and re-sorting would hide a caller that published the list
 // backwards.
 func SummarizeCycleHistory(entries []CycleHistoryEntry) CycleHistorySummary {
-	summary := CycleHistorySummary{Trend: []CycleHistoryTrendPoint{}}
+	summary := CycleHistorySummary{
+		Regularity: CycleHistoryRegularityInsufficient,
+		Trend:      []CycleHistoryTrendPoint{},
+	}
 	if len(entries) == 0 {
 		return summary
 	}

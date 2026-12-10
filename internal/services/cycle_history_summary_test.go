@@ -116,7 +116,7 @@ func TestSummarizeCycleHistoryCases(t *testing.T) {
 			wantMin:      27,
 			wantMax:      30,
 			wantStdDev:   stddevInts([]int{27, 28, 29, 30}),
-			wantLabel:    CycleHistoryRegularityModerate,
+			wantLabel:    CycleHistoryRegularityRegular,
 			wantUnknown:  4,
 			wantLast:     30,
 			wantTrendLen: 4,

@@ -85,7 +85,7 @@ func (handler *Handler) buildSettingsViewData(c fiber.Ctx, user *models.User, fl
 	// evidence about past deliveries, and a page that renders without it is a
 	// page with one thing missing — a far better outcome than a 500 on a
 	// settings page that also carries the password change and the data wipe.
-	if handler.webhookDeliveryHist != nil {
+	if viewData.HasOwnerEgressLedger && handler.webhookDeliveryHist != nil {
 		deliveries, err := handler.webhookDeliveryHist.List(c.Context(), user.ID, services.WebhookDeliveryRingSize)
 		if err != nil {
 			log.Printf("settings view: webhook delivery history read failed, owner id=%d", user.ID)

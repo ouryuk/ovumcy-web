@@ -167,6 +167,7 @@ func assertAccountErasureLeavesNoUserScopedRows(t *testing.T, database *gorm.DB)
 		&models.OIDCLogoutState{SessionID: "sess-user", UserID: user.ID, EndSessionEndpoint: "https://idp.example.com/logout", IDTokenHint: "hint", ExpiresAt: time.Now().Add(time.Hour).UTC()},
 		&models.OIDCLogoutState{SessionID: "sess-expired", EndSessionEndpoint: "https://idp.example.com/logout", IDTokenHint: "hint", ExpiresAt: time.Now().Add(-time.Minute).UTC()},
 		&models.OIDCLogoutState{SessionID: "sess-live", EndSessionEndpoint: "https://idp.example.com/logout", IDTokenHint: "hint", ExpiresAt: time.Now().Add(time.Hour).UTC()},
+		&models.WebhookDelivery{UserID: user.ID, OccurredAt: time.Now().UTC(), ReminderKind: models.WebhookDeliveryKindTest, Outcome: models.WebhookDeliveryOutcomeOK},
 	}
 	for _, row := range seed {
 		requireNoErr(t, database.Create(row).Error, "seed row")

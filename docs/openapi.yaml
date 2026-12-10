@@ -2696,6 +2696,8 @@ paths:
                 error: "failed to load webhook deliveries"
                 error_detail: { key: "failed to load webhook deliveries", category: "internal", target: "global" }
         '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/users/current/calendar-feed:
     post:
       tags: [settings]
       summary: Generate (enable) the calendar (.ics) feed (owner only).

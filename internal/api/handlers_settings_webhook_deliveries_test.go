@@ -15,7 +15,7 @@ import (
 // deliveryHistoryRequest builds the owner-history GET for one owner's cookie.
 func deliveryHistoryRequest(cookie string) *http.Request {
 	request := httptest.NewRequest(http.MethodGet, webhookDeliveriesPath, nil)
-	request.AddCookie(&http.Cookie{Name: "ovumcy_auth", Value: cookie})
+	request.Header.Set("Cookie", cookie)
 	return request
 }
 

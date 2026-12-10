@@ -376,7 +376,7 @@ func (client *webhookDeliveryClient) DeliverWithOutcome(ctx context.Context, dec
 		// *url.Error; classify it so the reason key is stable without logging the
 		// (secret-bearing) location or the resolved IP.
 		reason := "transport_error"
-		errorClass := models.WebhookDeliveryErrorTransport
+		var errorClass string
 		switch {
 		case isRedirectRefusal(err):
 			reason = "redirect_refused"

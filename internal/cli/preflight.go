@@ -358,7 +358,7 @@ func parsePreflightArgs(args []string) (preflightOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
+			parsed, err := strconv.ParseUint(value, 10, 32)
 			if err != nil {
 				return preflightOptions{}, errors.New(preflightUsage)
 			}
@@ -401,6 +401,12 @@ func buildPreflightDocument(
 	stats, suppression := services.PublishedStats(user, services.BuildCycleStatsFromLogs(user, logs, now, location), logs, today, location)
 	cycleLength := services.DashboardProjectionCycleLength(user, stats)
 	prediction := services.DashboardUpcomingPredictions(stats, user, today, cycleLength)
+	// The roll-forward above derives an ovulation date from the cycle anchor
+	// again, so the fertility floor PublishedStats applied has to be re-applied
+	// here, as the notify pass does before its ovulation reminder.
+	if suppression.FertilitySuppressed {
+		prediction.OvulationDate = time.Time{}
+	}
 
 	// The notify pass's OWN due-reminder selection, called unchanged. It is
 	// already a pure function, so preflight does not need to extract one: the

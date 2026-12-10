@@ -23,6 +23,7 @@ const appBundleSources = [
   "./web/src/js/app/57-onboarding.js",
   "./web/src/js/app/58-recovery.js",
   "./web/src/js/app/59-init.js",
+  "./web/src/js/app/59b-visit-summary.js",
   "./web/src/js/app/90-bootstrap.js"
 ];
 

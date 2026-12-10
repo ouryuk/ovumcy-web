@@ -9,6 +9,7 @@ import (
 
 	"github.com/ovumcy/ovumcy-web/internal/db"
 	"github.com/ovumcy/ovumcy-web/internal/models"
+	"github.com/ovumcy/ovumcy-web/internal/services"
 )
 
 // pinPredictNow pins predictNow's clock for the duration of one test and
@@ -236,5 +237,50 @@ func TestRunPredictCommandSuppressesUnderPregnancyPause(t *testing.T) {
 	}
 	if !strings.Contains(rendered, `"pregnancy_paused": true`) {
 		t.Fatalf("expected pregnancy_paused true in JSON, got:\n%s", rendered)
+	}
+}
+
+// TestRenderPredictTableNamesTheLutealSourceOnlyWhenKnown pins both shapes
+// of the basis line: a stats pass that recorded where the luteal phase came
+// from names the source and the cycles it covers, and one that did not (a
+// CycleStats no baseline pass has touched) states the plain basis without an
+// empty parenthetical.
+func TestRenderPredictTableNamesTheLutealSourceOnlyWhenKnown(t *testing.T) {
+	withSource := PredictDocument{
+		AsOf:                 "2026-03-27",
+		Timezone:             "UTC",
+		LastPeriodStart:      "2026-03-25",
+		CurrentCycleDay:      3,
+		CurrentPhase:         "follicular",
+		CurrentFertility:     "low",
+		NextPeriodStart:      "2026-04-22",
+		OvulationDate:        "2026-04-07",
+		OvulationExact:       true,
+		FertilityWindowStart: "2026-04-02",
+		FertilityWindowEnd:   "2026-04-07",
+		CycleBasis: predictCycleBasis{
+			CompletedCycles:           3,
+			MedianCycleLength:         28,
+			PredictedCycleLength:      28,
+			PredictedPeriodLength:     5,
+			LutealPhase:               13,
+			LutealPhaseSource:         services.LutealPhaseSourceMeasured,
+			LutealPhaseMeasuredCycles: 3,
+		},
+		Disclaimer: predictDisclaimer,
+	}
+	withoutSource := withSource
+	withoutSource.CycleBasis.LutealPhaseSource = ""
+	withoutSource.CycleBasis.LutealPhaseMeasuredCycles = 0
+
+	sourced := renderPredictTable(withSource)
+	if !strings.Contains(sourced, "luteal 13d (measured across 3 cycles)") {
+		t.Fatalf("expected the basis line to name the luteal source, got:\n%s", sourced)
+	}
+	if strings.Contains(renderPredictTable(withoutSource), "()") {
+		t.Fatalf("expected the plain basis line without an empty parenthetical, got:\n%s", renderPredictTable(withoutSource))
+	}
+	if !strings.Contains(renderPredictTable(withoutSource), "predicted period 5d, luteal 13d\n") {
+		t.Fatalf("expected the plain basis line to end after the luteal length, got:\n%s", renderPredictTable(withoutSource))
 	}
 }

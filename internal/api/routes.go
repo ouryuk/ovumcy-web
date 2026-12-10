@@ -198,6 +198,10 @@ func registerPageRoutes(app *fiber.App, handler *Handler) {
 	// SafeRequestLogPath masks. Per-IP rate-limited in cmd/ovumcy/main.go.
 	app.Get(calendarFeedRoutePath, handler.ServeCalendarFeed)
 	app.Get("/stats", handler.AuthRequired, handler.ShowStats)
+	// Clinician visit summary: a dated, identity-free sheet of the owner's
+	// completed cycles. Owner-gated like the stats API; the range query is the
+	// exports' `from`/`to`.
+	app.Get("/stats/visit-summary", handler.AuthRequired, handler.OwnerOnly, handler.ShowVisitSummary)
 	app.Get("/settings", handler.AuthRequired, handler.ShowSettings)
 	app.Get("/settings/2fa", handler.refuseHEADOnShownOnceSurface, handler.AuthRequired, handler.ShowTOTPSetupPage)
 	// One-time reveal of the freshly generated/rotated .ics subscribe URL. The

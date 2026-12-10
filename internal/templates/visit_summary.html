@@ -1,0 +1,103 @@
+{{define "content"}}
+{{/* The clinician visit summary. Everything on this sheet is derived from
+     cycle dates and lengths: the view data never carries the owner's name,
+     email or reminder settings, so a printout or the copied text cannot leak
+     them. Server-rendered; the only script is the Copy-as-text button, and the
+     text itself is in the document so selecting it by hand works without
+     JS. */}}
+<div class="space-y-4" data-visit-summary data-visit-summary-copy-success="{{.CopySuccessMessage}}" data-visit-summary-copy-failure="{{.CopyFailureMessage}}">
+  <div class="visit-summary-screen-only">
+    <p class="journal-muted text-sm">
+      <a href="/stats" class="inline-link" data-visit-summary-back>{{t .Messages "visit.back"}}</a>
+      <span aria-hidden="true"> &gt; </span>
+      <span>{{t .Messages "visit.title"}}</span>
+    </p>
+    <h1 class="journal-title" data-title-key="visit.title">{{t .Messages "visit.title"}}</h1>
+    <p class="journal-muted mt-1 text-sm">{{t .Messages "visit.intro"}}</p>
+  </div>
+
+  <section class="card p-4 sm:p-5 space-y-3 visit-summary-screen-only" data-visit-summary-range>
+    <h2 class="journal-subtitle">{{t .Messages "visit.range_title"}}</h2>
+    <form method="get" action="/stats/visit-summary" class="flex flex-wrap items-end gap-3">
+      <div class="space-y-1">
+        <label for="visit-summary-from" class="block text-sm font-medium">{{t .Messages "visit.range_from"}}</label>
+        <input id="visit-summary-from" type="date" name="from" value="{{.FromInput}}" class="input-field visit-summary-date-input">
+      </div>
+      <div class="space-y-1">
+        <label for="visit-summary-to" class="block text-sm font-medium">{{t .Messages "visit.range_to"}}</label>
+        <input id="visit-summary-to" type="date" name="to" value="{{.ToInput}}" class="input-field visit-summary-date-input">
+      </div>
+      <button type="submit" class="btn-primary">{{t .Messages "visit.range_apply"}}</button>
+    </form>
+    <p class="journal-muted text-sm">{{t .Messages "visit.range_hint"}}</p>
+  </section>
+
+  <section class="card p-4 sm:p-5 space-y-4" data-visit-summary-sheet>
+    <header class="space-y-1">
+      <h2 class="journal-title text-2xl">{{t .Messages "visit.heading"}}</h2>
+      <p class="journal-muted text-sm" data-visit-summary-range-label>{{.RangeLabel}}</p>
+      <p class="journal-muted text-sm" data-visit-summary-generated>{{t .Messages "visit.generated"}} {{.GeneratedOn}}</p>
+    </header>
+
+    {{if .HasCycles}}
+    <div class="space-y-1" data-visit-summary-typical>
+      <h3 class="journal-subtitle">{{t .Messages "visit.typical_title"}}</h3>
+      {{range .TypicalLines}}
+      <p class="text-sm" data-visit-summary-typical-line>{{.}}</p>
+      {{end}}
+    </div>
+
+    <div class="space-y-1" data-visit-summary-luteal>
+      <h3 class="journal-subtitle">{{t .Messages "visit.luteal_title"}}</h3>
+      <p class="text-sm">{{.LutealLine}}</p>
+    </div>
+
+    <div class="space-y-2">
+      <h3 class="journal-subtitle">{{.CyclesTitle}}</h3>
+      <div class="chart-table-scroll visit-summary-table-scroll">
+        <table class="chart-table" data-visit-summary-table>
+          <thead>
+            <tr>
+              <th scope="col">{{t .Messages "visit.col_start"}}</th>
+              <th scope="col">{{t .Messages "visit.col_length"}}</th>
+              <th scope="col">{{t .Messages "visit.col_period"}}</th>
+              <th scope="col">{{t .Messages "visit.col_ovulation"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Summary.Cycles}}
+            <tr data-visit-summary-row data-visit-summary-start="{{.Start.Format "2006-01-02"}}" data-visit-summary-length="{{.Length}}" data-visit-summary-period="{{.PeriodLength}}">
+              <td>{{formatLocalizedDate $.Lang .Start "display"}}</td>
+              <td>{{.Length}} {{t $.Messages "common.days_short"}}</td>
+              <td>{{if .PeriodLength}}{{.PeriodLength}} {{t $.Messages "common.days_short"}}{{else}}{{t $.Messages "visit.period_unknown"}}{{end}}</td>
+              <td data-visit-summary-ovulation="{{if .OvulationConfirmed}}confirmed{{else if .OvulationEstimated}}estimated{{else}}none{{end}}">{{if .OvulationConfirmed}}{{printf (t $.Messages "visit.ovulation_confirmed") (formatLocalizedDate $.Lang .OvulationDate "display")}}{{else if .OvulationEstimated}}{{printf (t $.Messages "visit.ovulation_estimated") (formatLocalizedDate $.Lang .OvulationDate "display")}}{{else}}{{t $.Messages "visit.ovulation_none"}}{{end}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {{else}}
+    <p class="journal-muted text-sm" data-visit-summary-empty>{{t .Messages "visit.empty"}}</p>
+    {{end}}
+
+    <div class="space-y-1" data-visit-summary-disclaimer>
+      <h3 class="journal-subtitle">{{t .Messages "visit.disclaimer_title"}}</h3>
+      <p class="journal-muted text-sm">{{t .Messages "visit.disclaimer"}}</p>
+      <p class="journal-muted text-sm">{{.Disclaimer}}</p>
+    </div>
+  </section>
+
+  <section class="card p-4 sm:p-5 space-y-3" data-visit-summary-text-section>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="journal-subtitle">{{t .Messages "visit.text_title"}}</h2>
+      <div class="flex flex-wrap items-center gap-3 visit-summary-screen-only">
+        <span class="text-sm" data-visit-summary-copy-status aria-live="polite"></span>
+        <button type="button" class="btn-secondary" data-visit-summary-copy>{{t .Messages "visit.copy"}}</button>
+        <button type="button" class="btn-secondary" data-visit-summary-print>{{t .Messages "visit.print"}}</button>
+      </div>
+    </div>
+    <pre class="visit-summary-text text-sm whitespace-pre-wrap" data-visit-summary-text>{{.SummaryText}}</pre>
+  </section>
+</div>
+{{end}}

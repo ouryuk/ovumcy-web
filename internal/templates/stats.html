@@ -621,8 +621,13 @@
           <h2 class="journal-subtitle">{{t .Messages "stats.cycle_history_title"}}</h2>
           <p class="journal-muted mt-1 text-sm">{{t .Messages "stats.cycle_history_subtitle"}}</p>
         </div>
+        {{/* Two hand-off forms of the same rows: the spreadsheet and the
+             dated, identity-free sheet for a clinician visit. */}}
         {{if .HasCycleHistory}}
-        <a class="text-sm" href="/api/v1/stats/cycles?format=csv" data-cycle-history-export download>{{t .Messages "stats.cycle_history_export"}}</a>
+        <div class="flex flex-wrap items-center gap-4">
+          <a class="text-sm" href="/api/v1/stats/cycles?format=csv" data-cycle-history-export download>{{t .Messages "stats.cycle_history_export"}}</a>
+          <a class="text-sm" href="/stats/visit-summary" data-stats-visit-summary-link>{{t .Messages "stats.visit_summary_link"}}</a>
+        </div>
         {{end}}
       </div>
       {{if .HasCycleHistory}}

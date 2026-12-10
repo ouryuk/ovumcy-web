@@ -199,7 +199,6 @@ func TestNotifyPreflightClassifiesEveryOwnerReason(t *testing.T) {
 	}
 }
 
-
 // TestNotifyPreflightLeaksNoSecret is the output-discipline guard for the service
 // half: an outcome carries the destination HOST and nothing else from the URL, no
 // matter where the URL's token lives.

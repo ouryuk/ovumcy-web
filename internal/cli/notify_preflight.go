@@ -40,8 +40,8 @@ import (
 // field for the same reason as every other operator document: a consumer detects
 // the shape before reading anything else.
 type notifyPreflightDocument struct {
-	Schema      string                     `json:"schema"`
-	GeneratedAt string                     `json:"generated_at"`
+	Schema      string `json:"schema"`
+	GeneratedAt string `json:"generated_at"`
 	// OwnersScanned is every owner the walk examined; Owners is the (possibly
 	// filtered) set of rows. When Owner is non-empty, Matched says whether it
 	// named a real owner — a document that matched nothing must never read as a
@@ -165,7 +165,7 @@ func buildNotifyPreflightDocument(report services.NotifyPreflightReport, owner s
 	if owner != "" {
 		// A non-numeric filter parses as 0, which matches no real owner (ids start
 		// at 1), so it falls through to the caller's unmatched error.
-		if parsed, err := strconv.ParseUint(strings.TrimSpace(owner), 10, 64); err == nil {
+		if parsed, err := strconv.ParseUint(strings.TrimSpace(owner), 10, 0); err == nil {
 			wantedID = uint(parsed)
 		}
 	}

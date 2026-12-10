@@ -310,6 +310,6 @@ func parseNotifyArgs(args []string) (notifyOptions, error) {
 // would mean a second, different lookup against the accounts table for a command
 // whose whole point is that it reads nothing new.
 func isNotifyOwnerID(value string) bool {
-	parsed, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
+	parsed, err := strconv.ParseUint(strings.TrimSpace(value), 10, 0)
 	return err == nil && parsed > 0
 }

@@ -15,7 +15,7 @@ Ovumcy's supported self-hosted baseline is a single application instance with a 
 
 **Running it**
 - [Health Checks by Deployment Mode](#health-checks-by-deployment-mode) — [operator CLI](#running-the-operator-cli-against-the-container) · [Concurrency on the SQLite Baseline](#concurrency-on-the-sqlite-baseline) · [Secret Handling and Rotation](#secret-handling-and-rotation)
-- [Backup and Restore Contract](#backup-and-restore-contract) — [volume backup](#docker-named-volume-backup), [volume restore](#docker-named-volume-restore), [post-restore verification](#post-restore-verification)
+- [Backup and Restore Contract](#backup-and-restore-contract) — [volume backup](#docker-named-volume-backup), [volume restore](#docker-named-volume-restore) · [no-downtime SQLite backup](#no-downtime-sqlite-backup), [post-restore verification](#post-restore-verification)
 - [Calendar Feed Restore Fence](#calendar-feed-restore-fence)
 - [Safe Upgrade Procedure](#safe-upgrade-procedure) · [Downgrade Caveats](#downgrade-caveats) · [Duplicate rows that refuse a migration](#duplicate-rows-that-refuse-a-migration)
 
@@ -363,7 +363,8 @@ The supported self-hosted backup contract is intentionally narrow:
 - Keep `.env` and the application secret backup (`SECRET_KEY` value or the file behind `SECRET_KEY_FILE`) separate from the SQLite data archive.
 - **Do not back up the `ovumcy_fence` volume, and never restore it alongside the database.** It is not data — losing it costs one round of re-generated calendar-feed subscribe URLs and nothing else — and restoring it together with the database is the one action that defeats it. See [Calendar Feed Restore Fence](#calendar-feed-restore-fence).
 - Expect existing auth-related cookies to become invalid if you restore data with a different application secret.
-- The SQLite database runs in WAL mode, so the data volume can also hold `ovumcy.db-wal` and `ovumcy.db-shm` next to `ovumcy.db`. The whole-volume archive flow below captures all three together — necessary, but on a running instance not sufficient. `tar` reads the three files one after another, and a checkpoint landing between the read of `ovumcy.db` and the read of `ovumcy.db-wal` writes the WAL into the main database file *after* that file was read, then empties the WAL *before* it is read: the archive carries all three files and is still missing a commit that was in the database before the backup began. Stop the app before you archive the data volume — or take the archive from an atomic snapshot of it rather than from the live volume. The same applies, for the same reason, if you copy individual files instead; stopping the app also checkpoints the WAL into the main database file.
+- The SQLite database runs in WAL mode, so the data volume can also hold `ovumcy.db-wal` and `ovumcy.db-shm` next to `ovumcy.db`. The whole-volume archive flow below captures all three together — necessary, but on a running instance not sufficient. `tar` reads the three files one after another, and a checkpoint landing between the read of `ovumcy.db` and the read of `ovumcy.db-wal` writes the WAL into the main database file *after* that file was read, then empties the WAL *before* it is read: the archive carries all three files and is still missing a commit that was in the database before the backup began. Stop the app before you archive the data volume — or take the archive from an atomic snapshot of it rather than from the live volume. The same applies, for the same reason, if you copy individual files instead; stopping the app also checkpoints the WAL into the main database file. For the database alone, `ovumcy backup` takes a consistent snapshot with the app still running: see [No-Downtime SQLite Backup](#no-downtime-sqlite-backup).
+
 
 For the bundled local/private Postgres stack, use native PostgreSQL backup tooling instead of the SQLite archive workflow:
 
@@ -468,6 +469,21 @@ docker compose up -d
 Before removing the existing volume, make a fresh rollback backup if you are not already holding one you trust.
 When you restore into a manually recreated named volume, Docker Compose may print a warning that the volume was not created by Compose. In this workflow that warning is expected and does not by itself mean the restore failed.
 After startup, verify the restored app using the health check appropriate for your deployment mode, then work through [Post-Restore Verification](#post-restore-verification) below. The health check tells you the app is up; it cannot tell you the data came back.
+
+## No-Downtime SQLite Backup
+
+The whole-volume archive flow above is the volume-level backup and the one to restore when you want the volume itself back. For the database alone there is a no-downtime alternative: `ovumcy backup --out <file>`. It is a local-only operator CLI subcommand ([Running the Operator CLI Against the Container](#running-the-operator-cli-against-the-container)); it reads the database and nothing else, and never touches `/app/fence`.
+
+`ovumcy backup --out <file>` takes a consistent snapshot of the database while the app keeps running. It runs `VACUUM INTO`, which reads one transaction's view of the live database and writes a single checkpointed file in rollback-journal mode — no `-wal` or `-shm` sidecars to keep together — so a checkpoint racing the copy cannot produce a snapshot that is missing committed rows. The file is written mode `0600`, fsynced, and reported with its size and row counts (`--json` for a versioned document). It refuses to overwrite an existing `--out` file, and it works on the SQLite driver only (use the `pg_dump` flow in the contract above for Postgres).
+
+```bash
+docker compose exec -T ovumcy sh -lc '/app/ovumcy backup --out /app/data/backups/ovumcy-$(date +%F).db'
+docker compose cp ovumcy:/app/data/backups/<file> ./backups/
+```
+
+Copy the snapshot off the data volume afterwards — a backup that lives on the volume it is a backup of is not one. Restore it the way the volume restore above does, with the app stopped: the file goes in place as `ovumcy.db` with no `-wal`/`-shm` next to it, and the fence volume untouched.
+
+The snapshot is a complete database, so the [Backup and Restore Contract](#backup-and-restore-contract) applies to it in full: it is sensitive health data, the `SECRET_KEY` stays backed up separately, and the fence volume is never restored alongside it. After a restore, work through [Post-Restore Verification](#post-restore-verification).
 
 ## Post-Restore Verification
 

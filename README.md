@@ -441,7 +441,7 @@ For deployment paths, reverse-proxy examples, backups, restores, and advanced Po
 
 ## Operator CLI
 
-For self-hosted operators, the binary includes a small local-only CLI: account provisioning, removal, and emergency password reset; the webhook reminder pass and webhook settings; offline data repairs; and a family of read-only, no-secret commands that report on one owner's records (`export`, `summary`, `trends`, `predict`).
+For self-hosted operators, the binary includes a small local-only CLI: account provisioning, removal, and emergency password reset; the webhook reminder pass and webhook settings; offline data repairs; a family of read-only, no-secret commands that report on one owner's records (`export`, `summary`, `trends`, `predict`); and `backup`, a consistent SQLite snapshot taken while the app keeps running.
 
 ```bash
 go run ./cmd/ovumcy users create owner@example.com
@@ -458,6 +458,7 @@ go run ./cmd/ovumcy export owner@example.com --out owner.json
 go run ./cmd/ovumcy summary owner@example.com --days 30
 go run ./cmd/ovumcy trends owner@example.com --tz Europe/Madrid
 go run ./cmd/ovumcy predict --id 7 --json
+go run ./cmd/ovumcy backup --out backups/ovumcy-$(date +%F).db
 ```
 
 Notes:
@@ -487,6 +488,7 @@ Notes:
   - `summary` aggregates one owner's daily logs over a `--days 7|30|90` window (default `30`) — adherence, symptom tallies, best/worst mood days and the longest logging streak — as a human table on stdout, or as JSON with `--json` (`ovumcy-summary/v1`).
   - `trends` correlates one owner's symptoms and logged moods with the four cycle phases (menstrual, follicular, ovulation, luteal) over the full log history, using the same completed-cycle phase contexts the stats page uses. `--tz` is an IANA name (default `UTC`) and decides which calendar day a log falls on; `--json` emits `ovumcy-trends/v1`. Both halves are counted over whatever completed cycles the owner has, with no pattern minimum: a phase showing `total_days` 0 in the JSON — or no numbers beside its name in the table — recorded neither a symptom nor a mood in those cycles, so it is an empty phase, not a withheld one.
   - `predict` projects one owner's next cycle window — next period start, ovulation date and fertile range — by reusing the dashboard's derivation (`services.BuildCycleStatsFromLogs`), so the CLI cannot drift from what the dashboard shows for the same account at the same instant. It prints where the owner stands today and the cycle basis the projection rests on (completed cycles, median, predicted cycle and period lengths, luteal phase). While a pregnancy pause is active the projection is suppressed and it says so; with no cycle history it says nothing can be projected yet; and the output always carries the projection disclaimer (*these dates are projections from past cycles, not guarantees*) — in the table and in the JSON `disclaimer` field alike. `--json` emits `ovumcy-predict/v1`. [docs/cycle-prediction.md](docs/cycle-prediction.md) describes that math in full.
+- `backup --out <path> [--json]` writes a consistent snapshot of the SQLite database while the app keeps running (`VACUUM INTO`): one checkpointed file, no `-wal`/`-shm` sidecars, mode `0600`, fsynced before the size and `users`/`daily_logs`/`symptom_types` counts are reported (`ovumcy-backup/v1` as JSON). It needs no `SECRET_KEY`, never overwrites an existing `--out` file, never touches the fence volume, and is SQLite-only — for Postgres use the `pg_dump` flow in [docs/self-hosted.md](docs/self-hosted.md#backup-and-restore-contract).
 - Treat CLI usage as operator-only access. It is intended for local shell access on the instance, not for browser or remote public administration.
 
 ## Development

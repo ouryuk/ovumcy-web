@@ -67,21 +67,15 @@ func cycleHistoryCSVRow(entry CycleHistoryEntryResponse) []string {
 // separator or a quote cannot break the column layout. The returned bytes end
 // with a newline, and an empty history is the header row alone.
 func buildCycleHistoryCSV(entries []CycleHistoryEntryResponse) ([]byte, error) {
-	var output bytes.Buffer
-	writer := csv.NewWriter(&output)
-	if err := writer.Write(cycleHistoryCSVHeaders()); err != nil {
-		return nil, err
-	}
+	rows := [][]string{cycleHistoryCSVHeaders()}
 	for _, entry := range entries {
-		if err := writer.Write(cycleHistoryCSVRow(entry)); err != nil {
-			return nil, err
-		}
+		rows = append(rows, cycleHistoryCSVRow(entry))
 	}
-	writer.Flush()
-	if err := writer.Error(); err != nil {
-		return nil, err
-	}
-	return output.Bytes(), nil
+	var output bytes.Buffer
+	// WriteAll flushes and reports the first write or flush error. It has to run
+	// before the buffer is read, hence its own statement.
+	err := csv.NewWriter(&output).WriteAll(rows)
+	return output.Bytes(), err
 }
 
 // sendCycleHistoryCSV answers with the CSV attachment and audits the egress.

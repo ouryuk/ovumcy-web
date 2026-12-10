@@ -31,6 +31,9 @@ type StatsSymptomCountViewData struct {
 }
 
 type StatsPageViewData struct {
+	// CycleHistory is the completed-cycle list GET /api/v1/stats/cycles
+	// publishes, derived from the same logs as every aggregate beside it.
+	CycleHistory                      []CycleHistoryEntry
 	Stats                             CycleStats
 	ChartData                         StatsChartViewData
 	ChartBaseline                     int
@@ -159,6 +162,7 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	publishedStats, _ := PublishedStats(user, confirmedStats, baseData.logs, today, location)
 
 	return StatsPageViewData{
+		CycleHistory:                        buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location),
 		Stats:                               publishedStats,
 		ChartData:                           baseData.chartData,
 		ChartBaseline:                       baseData.chartBaseline,

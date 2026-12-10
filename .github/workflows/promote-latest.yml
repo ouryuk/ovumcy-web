@@ -53,6 +53,7 @@ concurrency:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # The Docker Hub publishing credential is read here; the `release`
     # environment's deployment policy decides which refs may read it, in
     # addition to the in-file refusal of anything but `main` below.

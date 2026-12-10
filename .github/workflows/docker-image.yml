@@ -85,6 +85,7 @@ jobs:
     # `:main` differ only in that list.
     if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       # `actions: read` is the whole of the widening, and it lives here, not on
       # the publish job below, which keeps exactly the permissions it had. It
@@ -958,6 +959,7 @@ jobs:
     # leave the aliases further behind.
     if: ${{ github.ref_type != 'tag' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -1069,6 +1071,7 @@ jobs:
       group: publish-${{ github.ref_type == 'tag' && github.ref || 'main' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       artifact-metadata: write
       attestations: write

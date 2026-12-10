@@ -65,6 +65,7 @@ jobs:
   # gate have always consumed. Neither consumer learned about the split.
   test-go-shard:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Whole-job skip on `run_unit` (see the `changes` job), the narrower slice
     # of `run_core`: it clears for a docs-only diff, for a `push` to `main`
     # where the queue's run is proven to have executed this lane on the
@@ -167,6 +168,7 @@ jobs:
 
   test-go-rest:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs:
       - changes
     # Same fail-safe gate, and the same slice, as test-go-shard above: the
@@ -331,6 +333,7 @@ jobs:
   # judges. scripts/covmerge owns the fold and its tests pin both halves.
   coverage-merge:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - test-go-shard
       - test-go-rest
@@ -382,6 +385,7 @@ jobs:
 
   test-go-analysis:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Same fail-safe gate, and the same slice, as test-go-shard above, for the
     # same reason: this lane's skip is judged by the `test` gate, never taken
     # for a pass. The analysis tools read Go sources too, so a browser-spec-only
@@ -666,6 +670,7 @@ jobs:
 
   test-frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs:
       - changes
     # Same fail-safe shape as test-go-shard above (`!= 'false'`, never `==
@@ -738,6 +743,7 @@ jobs:
   # actual work runs in the parallel Go and frontend lanes above.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - test-go-shard
       - test-go-rest
@@ -811,6 +817,7 @@ jobs:
   # against a synthesised listing.
   race-services:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       - changes
     # Same shape as the Go lanes above, on the slice of its own: `run_race`
@@ -881,6 +888,7 @@ jobs:
   # listed test runs in exactly one cell.
   race-db:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs:
       - changes
     # Same slice as the other race lanes: `run_race`, read fail-safe.
@@ -939,6 +947,7 @@ jobs:
 
   race-rest:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       - changes
     if: ${{ !cancelled() && needs.changes.outputs.run_race != 'false' }}
@@ -1010,6 +1019,7 @@ jobs:
   # list would run, fail, and leave `race` green.
   race:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - race-services
       - race-db
@@ -1057,6 +1067,7 @@ jobs:
     # `coverage-merge` rather than a test lane: the artifact name and contents
     # are unchanged, only the job that produces `coverage-out` moved.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs:
       - coverage-merge
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -1108,6 +1119,7 @@ jobs:
 
   patch-coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # The profile this gate reads is now merged from the sharded lanes
     # (coverage-merge above); the artifact it downloads, `coverage-out`, is the
     # same name carrying the same whole-suite coverage it always did. This is a
@@ -1188,6 +1200,7 @@ jobs:
 
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       # Least-privilege additions for the merge_group proven-tree check below:
@@ -1701,7 +1714,7 @@ jobs:
   # so adding a shard is a one-line edit that cannot leave the divisor behind.
   e2e-shard:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
     needs:
@@ -1879,6 +1892,7 @@ jobs:
   # `fail-fast: false` above, all shards have reported by the time this runs.
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - e2e-shard
     if: ${{ !cancelled() }}
@@ -1904,7 +1918,7 @@ jobs:
 
   e2e-postgres-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     needs:
@@ -2030,7 +2044,7 @@ jobs:
 
   e2e-cross-browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read
     needs:

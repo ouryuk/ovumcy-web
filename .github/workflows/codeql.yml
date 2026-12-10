@@ -33,6 +33,7 @@ jobs:
   # ever narrow anything.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
@@ -137,6 +138,7 @@ jobs:
     # ci.yml's gated jobs and security.yml's `changes`-gated jobs above.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read

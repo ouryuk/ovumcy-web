@@ -86,6 +86,9 @@ type StatsPageViewData struct {
 	PredictionDisabled    bool
 	IsIrregularMode       bool
 	IsOwner               bool
+	// CycleComparison is the side-by-side card for the two history rows the
+	// owner picked, nil unless two distinct rows were picked.
+	CycleComparison *CycleComparisonViewData
 }
 
 type statsPageBaseData struct {
@@ -105,9 +108,24 @@ type statsOwnerInsightsViewData struct {
 	phaseSymptomInsights    []StatsPhaseSymptomInsight
 	statements              []StatsStatement
 	hasPhaseSymptomInsights bool
+	symptomByID             map[uint]models.SymptomType
+	cycleHistory            []CycleHistoryEntry
 }
 
 func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *models.User, language string, cycleLabelPattern string, now time.Time, location *time.Location, maxTrendPoints int) (StatsPageViewData, error) {
+	return service.buildStatsPageViewData(ctx, user, language, cycleLabelPattern, now, location, maxTrendPoints, CycleComparisonSelection{})
+}
+
+// BuildStatsPageViewDataWithComparison is BuildStatsPageViewData plus the
+// cycle-comparison card for the two history rows the owner picked off the
+// table. The picks only decide which rows the card reads; they never change
+// which cycles the page lists, so an unknown or half-filled pick renders the
+// ordinary page.
+func (service *StatsService) BuildStatsPageViewDataWithComparison(ctx context.Context, user *models.User, language string, cycleLabelPattern string, now time.Time, location *time.Location, maxTrendPoints int, selection CycleComparisonSelection) (StatsPageViewData, error) {
+	return service.buildStatsPageViewData(ctx, user, language, cycleLabelPattern, now, location, maxTrendPoints, selection)
+}
+
+func (service *StatsService) buildStatsPageViewData(ctx context.Context, user *models.User, language string, cycleLabelPattern string, now time.Time, location *time.Location, maxTrendPoints int, selection CycleComparisonSelection) (StatsPageViewData, error) {
 	baseData, err := service.buildStatsPageBaseData(ctx, user, cycleLabelPattern, now, location, maxTrendPoints)
 	if err != nil {
 		return StatsPageViewData{}, err
@@ -160,9 +178,17 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	today := DateAtLocation(now, location)
 	confirmedStats, _ := ResolveConfirmedCycleStats(user, baseData.logs, baseData.stats, today, location)
 	publishedStats, _ := PublishedStats(user, confirmedStats, baseData.logs, today, location)
+	// The comparison card reads the rows the history table and the statements
+	// read: one list of completed cycles per page, so they cannot disagree
+	// about a cycle.
+	cycleHistoryRows := buildCycleHistoryRows(ownerInsights.cycleHistory, predictionDisabled)
+	var cycleComparison *CycleComparisonViewData
+	if comparison, ok := buildCycleComparison(cycleHistoryRows, baseData.logs, ownerInsights.symptomByID, location, selection); ok {
+		cycleComparison = &comparison
+	}
 
 	return StatsPageViewData{
-		CycleHistory:                        buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location),
+		CycleHistory:                        ownerInsights.cycleHistory,
 		Stats:                               publishedStats,
 		ChartData:                           baseData.chartData,
 		ChartBaseline:                       baseData.chartBaseline,
@@ -207,6 +233,7 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 		PredictionDisabled:                  predictionDisabled,
 		IsIrregularMode:                     isIrregularMode,
 		IsOwner:                             isOwner,
+		CycleComparison:                     cycleComparison,
 	}, nil
 }
 
@@ -269,23 +296,25 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	if trend, ok := buildCycleLengthTrendStatement(completedCycleLengths); ok {
 		insights.statements = append(insights.statements, trend)
 	}
+	cycleHistory := buildCycleHistoryFromLogs(user, logs, stats, now, location)
 	// The shift-timing statement reads the same cycle-history rows the history
 	// list and the JSON API serve, so the section cannot name a different
 	// shift day than those rows do. It is recorded history — temperatures the
 	// owner logged, never a projection — so it is built before the symptom
 	// catalogue check below and it survives a suppressed prediction.
 	if statement, ok := buildBBTShiftTimingStatement(
-		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		cycleHistory,
 		TrackingVisibilityForUser(user),
 	); ok {
 		insights.statements = append(insights.statements, statement)
 	}
+	insights.cycleHistory = cycleHistory
 	// The luteal-length statement reads the same rows again, from the other
 	// end: the inferred ovulation day to the next cycle start. Same rows, same
 	// visibility gate, so it sits beside the shift-timing sentence and says
 	// nothing when that one has nothing to measure.
 	if statement, ok := buildLutealLengthStatement(
-		buildCycleHistoryFromLogs(user, logs, stats, now, location),
+		cycleHistory,
 		TrackingVisibilityForUser(user),
 	); ok {
 		insights.statements = append(insights.statements, statement)
@@ -298,6 +327,7 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	if err != nil {
 		return statsOwnerInsightsViewData{}, fmt.Errorf("%w: %v", ErrStatsPageViewLoadSymptoms, err)
 	}
+	insights.symptomByID = symptomByID
 	completedCycles := buildCompletedCycleSpans(logs, location)
 	insights.cycleRibbon = buildStatsCycleRibbon(user, stats, logs, completedCycles)
 	insights.lastCycleSymptoms = buildLastCycleSymptomCounts(language, logs, completedCycles, symptomByID, location)

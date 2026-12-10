@@ -162,3 +162,17 @@ this host).
 1. **Cycle-comparison view.** Compare cycles side by side — length, ovulation
    day, period length, logged symptoms — using the same entries as the single
    source of truth.
+
+   Shipped on the fork (2026-12-04): the history table on `/stats` carries two
+   radio columns (`compare`, `with`) and a card below it, built from the same
+   `CycleHistoryEntry` rows by `buildCycleComparison`. The row gained a
+   `PeriodLength` field, read off the `detectedCycle` the end already came
+   from; the JSON DTO is unchanged. Symptom counts are the only figures tallied
+   for the card, and they cover each cycle's own `[Start, Start+Length)` window.
+
+   Tradeoff: the comparison is a server round trip (`GET
+   /stats?compare=<start>&with=<start>`), not client-side. With htmx only the
+   card is swapped; without it the form's submit button reloads the page with
+   the same card. That keeps one definition of a cycle (the server's), makes the
+   state linkable and needs no second data path to the browser; it costs one
+   page request per pick.

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -161,13 +162,38 @@ func buildStatsBBTChartSummary(messages map[string]string, chart services.StatsB
 	return fmt.Sprintf(pattern, readingsCount, chart.Baseline, unit)
 }
 
-func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location) (fiber.Map, error) {
+// buildStatsPageDataForRequest is buildStatsPageData with the comparison picks
+// read off the request's query string.
+func (handler *Handler) buildStatsPageDataForRequest(c fiber.Ctx, ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location) (fiber.Map, error) {
+	return handler.buildStatsPageData(ctx, user, language, messages, now, location, cycleComparisonSelectionFromRequest(c))
+}
+
+// statsCompareQueryParameters name the two history rows an owner picked on
+// the /stats table. They are the radio names the cycle-history form sends,
+// so a no-JavaScript submit and an htmx swap carry the same query string.
+const (
+	statsCompareFirstQueryParameter  = "compare"
+	statsCompareSecondQueryParameter = "with"
+)
+
+// cycleComparisonSelectionFromRequest reads the two picks off the query
+// string. It validates nothing beyond trimming: the values are only ever
+// compared against the keys of the owner's own history rows, and an unknown
+// value matches no row and renders no card.
+func cycleComparisonSelectionFromRequest(c fiber.Ctx) services.CycleComparisonSelection {
+	return services.CycleComparisonSelection{
+		First:  strings.TrimSpace(c.Query(statsCompareFirstQueryParameter)),
+		Second: strings.TrimSpace(c.Query(statsCompareSecondQueryParameter)),
+	}
+}
+
+func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.User, language string, messages map[string]string, now time.Time, location *time.Location, selection services.CycleComparisonSelection) (fiber.Map, error) {
 	cycleLabelPattern, translated := lookupMessage(messages, "stats.cycle_label")
 	if !translated {
 		cycleLabelPattern = ""
 	}
 
-	viewData, err := handler.statsService.BuildStatsPageViewData(
+	viewData, err := handler.statsService.BuildStatsPageViewDataWithComparison(
 		ctx,
 		user,
 		language,
@@ -175,6 +201,7 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		now,
 		location,
 		maxStatsTrendPoints,
+		selection,
 	)
 	if err != nil {
 		return nil, err
@@ -242,6 +269,7 @@ func (handler *Handler) buildStatsPageData(ctx context.Context, user *models.Use
 		"IsOwner":                             viewData.IsOwner,
 		"CycleHistory":                        viewData.CycleHistory,
 		"HasCycleHistory":                     len(viewData.CycleHistory) > 0,
+		"CycleComparison":                     viewData.CycleComparison,
 	}
 	return data, nil
 }

@@ -188,7 +188,7 @@ func TestBuildStatsPageDataCycleLabelPatternMutKill(t *testing.T) {
 
 	labelsFor := func(t *testing.T, messages map[string]string) []string {
 		t.Helper()
-		data, err := handler.buildStatsPageData(context.Background(), user, "en", messages, now, time.UTC)
+		data, err := handler.buildStatsPageData(context.Background(), user, "en", messages, now, time.UTC, services.CycleComparisonSelection{})
 		if err != nil {
 			t.Fatalf("buildStatsPageData: %v", err)
 		}

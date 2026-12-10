@@ -89,7 +89,7 @@ type StatsStatement struct {
 	BandMax     int
 	// Median is the luteal-length family's median luteal length in days, and
 	// is zero for every other family.
-	Median     int
+	Median int
 }
 
 // buildCycleLengthTrendStatement compares the recent half of the account's

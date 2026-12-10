@@ -51,3 +51,7 @@
   function showVisitSummaryCopyStatus(status, message) {
     status.textContent = message;
   }
+
+  // Self-registering: this module binds its own ready hook rather than adding a
+  // line to 90-bootstrap.js, which keeps that file out of the change set.
+  onDocumentReady(bindVisitSummaryTools);

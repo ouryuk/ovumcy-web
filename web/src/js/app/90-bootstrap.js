@@ -29,7 +29,6 @@
     initConfirmModal();
     initClearDataPasswordConfirmation();
     bindCycleStartConfirmForms();
-    bindVisitSummaryTools();
     initToastAPI();
     initHTMXHooks();
     initCSPFriendlyComponents();

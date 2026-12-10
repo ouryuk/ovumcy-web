@@ -21,6 +21,10 @@ type CycleHistoryEntry struct {
 	// Length is the calendar-day span from Start to the next observed start,
 	// exactly the length buildCycles and the trend series use.
 	Length int
+	// PeriodLength is the count of consecutive period days from the start,
+	// as buildCycles derives it for the dashboard. Zero when the start day
+	// itself is not marked as a period day.
+	PeriodLength int
 	// OvulationDate is either the day inferred from a confirmed BBT shift or
 	// the model's estimate from this cycle's own length. Zero when the cycle is
 	// too short for PredictCycleWindow to place one.
@@ -97,6 +101,8 @@ func buildCycleHistoryFromLogs(user *models.User, logs []models.DailyLog, stats 
 			Start:  start,
 			End:    CalendarDay(cycles[index].End, location),
 			Length: length,
+
+			PeriodLength: cycles[index].PeriodLength,
 		}
 
 		ovulationDate := time.Time{}

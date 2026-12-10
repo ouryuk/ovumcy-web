@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,31 +83,29 @@ func seedSummaryFixture(t *testing.T, databasePath string) (models.User, uint, u
 // one package-level value shared by every parallel test in the package, so a
 // test that pins it holds this lock until it finishes: no other test can pin a
 // different clock or restore the real one while this one is mid-run (which
-// would silently move its window to the real "today"). pinDepth makes nested
-// pins (a test pinning, then calling runSummaryForOwner, which pins again)
-// no-ops: only the outermost pin takes the lock and restores the real clock.
+// would silently move its window to the real "today"). summaryClockOwner makes
+// a repeat pin by the holding test (it pins, then calls runSummaryForOwner,
+// which pins again) a no-op.
 var (
-	summaryClockMu sync.Mutex
-	pinDepth       int
+	summaryClockMu    sync.Mutex
+	summaryClockOwner atomic.Pointer[testing.T]
 )
 
 // pinSummaryClock pins the summary window's "today" to 2026-03-07 and restores
-// the real clock when the outermost pinning test finishes. A test may keep its
+// the real clock when the pinning test finishes. A test may keep its
 // t.Parallel(): it simply waits for the previous pinner to finish first.
 func pinSummaryClock(t *testing.T) {
 	t.Helper()
-	if pinDepth > 0 {
-		pinDepth++
-		t.Cleanup(func() { pinDepth-- })
+	if summaryClockOwner.Load() == t {
 		return
 	}
 	summaryClockMu.Lock()
-	pinDepth = 1
+	summaryClockOwner.Store(t)
 	previous := summaryClock.Load().(func() time.Time)
 	setSummaryClock(func() time.Time { return time.Date(2026, time.March, 7, 12, 0, 0, 0, time.UTC) })
 	t.Cleanup(func() {
 		setSummaryClock(previous)
-		pinDepth = 0
+		summaryClockOwner.Store(nil)
 		summaryClockMu.Unlock()
 	})
 }

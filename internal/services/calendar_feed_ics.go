@@ -248,7 +248,9 @@ func writeICSLine(b *strings.Builder, line string) {
 
 // foldICSLine folds a content line to <=75 octets per RFC 5545 §3.1: where a
 // fold is needed a CRLF followed by a single space is inserted and the octet
-// count restarts. Folding is done on RUNE boundaries, never mid-rune, so a
+// count restarts at 1: the continuation space is part of the unfolded content
+// line, so a folded segment carries at most 74 octets of payload and the
+// physical line never exceeds the limit. Folding is done on RUNE boundaries, never mid-rune, so a
 // multi-byte UTF-8 sequence in a localized disclaimer is never split into
 // invalid bytes (a byte-boundary fold could corrupt non-ASCII copy). CR/LF have
 // already been stripped by escapeICSText, so no fold can be mistaken for a real
@@ -267,7 +269,7 @@ func foldICSLine(line string) string {
 		}
 		if segmentOctets > 0 && segmentOctets+runeOctets > maxOctets {
 			b.WriteString("\r\n ")
-			segmentOctets = 0
+			segmentOctets = 1 // the leading space of a continuation line
 		}
 		b.WriteRune(r)
 		segmentOctets += runeOctets

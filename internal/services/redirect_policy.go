@@ -212,6 +212,23 @@ func sanitizeCurrentPathQuery(rawURI string, allowBack bool) (string, bool) {
 	if len(retained) == 0 {
 		return path, true
 	}
+	// An empty path half is NOT returned bare here, which is what a plain
+	// concatenation would do: `?back=/dashboard` parses to a path of "" and a
+	// surviving `back`, so the address this function hands back would be
+	// "?back=%2Fdashboard" — a query with no path in front of it. That string
+	// then clears every guard downstream, because the route-character check
+	// reads only the part BEFORE the "?" and an empty string has no
+	// disallowed character in it, while the redirect guards see a relative
+	// Reference that is not absolute. Rendered into the privacy page's back
+	// link it resolves against the current /privacy address instead of the
+	// dashboard, so the owner is sent to /privacy — the page they are looking
+	// at. "//" keeps the empty path visible as it is, so the caller's path
+	// check refuses it rather than silently redirecting to the site root, and
+	// any other empty path is refused the same way. A query cannot describe an
+	// address on its own: it needs the path it belongs to.
+	if path == "" {
+		return "//?" + retained.Encode(), true
+	}
 	return path + "?" + retained.Encode(), true
 }
 
@@ -269,6 +286,16 @@ func sanitizeNestedBackValues(parameterValues []string) ([]string, bool) {
 // one level down, and the result must be both a redirect-safe local path
 // (SanitizeRedirectPath's structural rules) and built from the characters this
 // app's routes actually use.
+//
+// Both halves are load-bearing, and the character check is the one that looks
+// redundant: SanitizeRedirectPath already refuses an absolute URL, a
+// protocol-relative "//", a CR/LF and anything not starting with "/". What it
+// cannot see is a path that is local and readable-malicious rather than
+// structurally wrong — "/victim@example.com" is a relative path it accepts —
+// and, because it reads the whole value, a query-only address whose path half
+// is empty. sanitizeCurrentPathQuery does not produce that empty path: it
+// refuses to return a surviving query with no path in front of it, precisely
+// so this check still has a path to judge.
 func SanitizeBackNavigationValue(value string) (string, bool) {
 	nested, ok := sanitizeCurrentPathQuery(value, false)
 	if !ok {

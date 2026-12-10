@@ -24,7 +24,7 @@ var (
 	ErrOperatorUserSetEmailFailed = errors.New("operator user set-email failed")
 	// ErrOperatorUserTimezoneInvalid is the refusal of a zone name that is not
 	// an IANA name the reminder pass and the calendar feed could load.
-	ErrOperatorUserTimezoneInvalid = errors.New("operator user timezone is invalid")
+	ErrOperatorUserTimezoneInvalid   = errors.New("operator user timezone is invalid")
 	ErrOperatorUserSetTimezoneFailed = errors.New("operator user set-timezone failed")
 	// ErrOperatorUserChangedUnderRepair is the compare-and-set refusal: the row
 	// no longer carries the address the operator was shown, so the repair would
@@ -200,15 +200,16 @@ func (service *OperatorUserService) SetEmailByID(ctx context.Context, userID uin
 	return before, after, nil
 }
 
-// ValidateOperatorTimezone is the one rule for a persisted zone name, and it
-// is the rule the reminder pass and the calendar feed apply when they read it
-// back (see webhook_notify_service.go): an IANA name time.LoadLocation
-// accepts, never empty and never the "Local" token — which would silently
-// pin the owner to whatever zone the server happens to run in, the very
-// fallback this value exists to replace.
+// ValidateOperatorTimezone is the rule for a zone name the operator persists:
+// a name time.LoadLocation accepts, so the reminder pass and the calendar feed
+// can load it back, in the Area/Location form or UTC. Abbreviations such as
+// CET also load from tzdata, hence the separate shape check. Never empty and
+// never the "Local" token — which would silently pin the owner to whatever
+// zone the server happens to run in, the very fallback this value exists to
+// replace.
 func ValidateOperatorTimezone(timezone string) (*time.Location, string, error) {
 	name := strings.TrimSpace(timezone)
-	if name == "" || strings.EqualFold(name, "Local") {
+	if name != "UTC" && !strings.Contains(name, "/") {
 		return nil, "", ErrOperatorUserTimezoneInvalid
 	}
 	location, err := time.LoadLocation(name)

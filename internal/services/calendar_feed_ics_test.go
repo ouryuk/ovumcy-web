@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ovumcy/ovumcy-web/internal/models"
 )
@@ -435,4 +436,31 @@ func TestBuildCalendarFeedICSProjectsMultipleCyclesAndEscapesDescription(t *test
 	if !strings.Contains(body, `DESCRIPTION:estimate\; not advice\, really\nsecond line`) {
 		t.Fatalf("expected escaped DESCRIPTION content, got:\n%s", body)
 	}
+}
+
+// FuzzFoldICSLine states the RFC 5545 §3.1 folding invariants for any escaped
+// (CR/LF-free) UTF-8 content line: every physical line, leading space included,
+// is at most 75 octets, no rune is split, and unfolding restores the input.
+func FuzzFoldICSLine(f *testing.F) {
+	f.Add(strings.Repeat("a", 150))
+	f.Add(strings.Repeat("a", 74) + "é" + strings.Repeat("b", 40))
+	f.Add(strings.Repeat("a", 72) + "😀" + strings.Repeat("b", 80))
+	f.Add(strings.Repeat("日", 60))
+	f.Fuzz(func(t *testing.T, line string) {
+		if !utf8.ValidString(line) || strings.ContainsAny(line, "\r\n") {
+			return
+		}
+		folded := foldICSLine(line)
+		if got := strings.ReplaceAll(folded, "\r\n ", ""); got != line {
+			t.Fatalf("unfolding did not round-trip:\n got %q\nwant %q", got, line)
+		}
+		for i, physical := range strings.Split(folded, "\r\n") {
+			if len(physical) > 75 || !utf8.ValidString(physical) {
+				t.Fatalf("physical line %d is %d octets or invalid UTF-8: %q", i, len(physical), physical)
+			}
+			if i > 0 && !strings.HasPrefix(physical, " ") {
+				t.Fatalf("continuation line %d lacks the leading space: %q", i, physical)
+			}
+		}
+	})
 }

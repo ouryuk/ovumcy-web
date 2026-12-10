@@ -172,7 +172,7 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 	timezone := opts.tz
 	if timezone == "" {
 		timezone = "UTC"
-		if stored, _, err := services.ValidateOperatorTimezone(user.Timezone); err == nil {
+		if _, stored, err := services.ValidateOperatorTimezone(user.Timezone); err == nil {
 			timezone = stored
 		}
 	}

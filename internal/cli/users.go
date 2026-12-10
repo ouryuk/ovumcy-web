@@ -550,6 +550,7 @@ type usersSetTimezoneOptions struct {
 
 func parseUsersSetTimezoneArgs(args []string) (usersSetTimezoneOptions, error) {
 	opts := usersSetTimezoneOptions{}
+	positionals := make([]string, 0, len(args))
 	for index := 0; index < len(args); index++ {
 		value := strings.TrimSpace(args[index])
 		switch {
@@ -568,21 +569,19 @@ func parseUsersSetTimezoneArgs(args []string) (usersSetTimezoneOptions, error) {
 		case strings.HasPrefix(value, "--"):
 			return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
 		default:
-			if opts.email == "" {
-				opts.email = value
-				continue
-			}
-			if opts.timezone == "" {
-				opts.timezone = value
-				continue
-			}
-			return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
+			positionals = append(positionals, value)
 		}
 	}
 
 	// Exactly one handle, and a zone: `--id 7 Europe/Madrid` and
-	// `owner@example.com Europe/Madrid` are the two accepted shapes.
-	if opts.timezone == "" || (opts.email == "") == (opts.userID == 0) {
+	// `owner@example.com Europe/Madrid` are the two accepted shapes. The zone
+	// is always last, so what a positional means depends on whether --id came.
+	switch {
+	case opts.userID != 0 && len(positionals) == 1:
+		opts.timezone = positionals[0]
+	case opts.userID == 0 && len(positionals) == 2:
+		opts.email, opts.timezone = positionals[0], positionals[1]
+	default:
 		return usersSetTimezoneOptions{}, errors.New(usersSetTimezoneUsage)
 	}
 	return opts, nil

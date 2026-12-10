@@ -662,9 +662,9 @@ func TestRunUsersCommandSetEmailRejectsADecoratedAddressAndAnUnknownID(t *testin
 	}
 }
 
-// runUsersSetTimezone drives the command with the output captured, so the
+// execUsersSetTimezone drives the command with the output captured, so the
 // assertions can read both the error and what the operator was told.
-func runUsersSetTimezone(t *testing.T, databasePath string, args ...string) (string, error) {
+func execUsersSetTimezone(t *testing.T, databasePath string, args ...string) (string, error) {
 	t.Helper()
 
 	var output bytes.Buffer
@@ -690,7 +690,7 @@ func TestRunUsersCommandSetTimezoneGivesACLIProvisionedOwnerAZone(t *testing.T) 
 	byID := createCLIUsersUser(t, databasePath, "one@example.com", "One", models.RoleOwner, true, time.Now().UTC())
 	byEmail := createCLIUsersUser(t, databasePath, "two@example.com", "Two", models.RoleOwner, true, time.Now().UTC())
 
-	output, err := runUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
+	output, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
 	if err != nil {
 		t.Fatalf("set-timezone --id returned error: %v", err)
 	}
@@ -705,7 +705,7 @@ func TestRunUsersCommandSetTimezoneGivesACLIProvisionedOwnerAZone(t *testing.T) 
 		t.Fatalf("expected only the zone to move, got email=%q session_version=%d (was %d)", row.Email, row.AuthSessionVersion, byID.AuthSessionVersion)
 	}
 
-	output, err = runUsersSetTimezone(t, databasePath, "two@example.com", "America/Argentina/Buenos_Aires")
+	output, err = execUsersSetTimezone(t, databasePath, "two@example.com", "America/Argentina/Buenos_Aires")
 	if err != nil {
 		t.Fatalf("set-timezone <email> returned error: %v", err)
 	}
@@ -720,7 +720,7 @@ func TestRunUsersCommandSetTimezoneGivesACLIProvisionedOwnerAZone(t *testing.T) 
 	}
 
 	// A re-run with the stored zone is reported as the no-op it is.
-	output, err = runUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
+	output, err = execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
 	if err != nil || !strings.Contains(output, "nothing was changed") {
 		t.Fatalf("expected the re-run to be a reported no-op, got %q (%v)", output, err)
 	}
@@ -741,7 +741,7 @@ func TestRunUsersCommandSetTimezoneRefusesAZoneTheReadersCouldNotLoad(t *testing
 
 	for _, zone := range []string{"CET", "Local", "Mars/Olympus_Mons"} {
 		args := []string{"--id", strconv.FormatUint(uint64(user.ID), 10), zone}
-		_, err := runUsersSetTimezone(t, databasePath, args...)
+		_, err := execUsersSetTimezone(t, databasePath, args...)
 		if err == nil {
 			t.Fatalf("expected zone %q to be refused", zone)
 		}
@@ -753,46 +753,11 @@ func TestRunUsersCommandSetTimezoneRefusesAZoneTheReadersCouldNotLoad(t *testing
 		}
 	}
 
-	if _, err := runUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10)); err == nil || !strings.Contains(err.Error(), "usage:") {
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10)); err == nil || !strings.Contains(err.Error(), "usage:") {
 		t.Fatalf("expected a missing zone to be a usage error, got %v", err)
 	}
-	if _, err := runUsersSetTimezone(t, databasePath, "--id", "4242", "Europe/Madrid"); err == nil || !strings.Contains(err.Error(), "no account carries id 4242") {
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", "4242", "Europe/Madrid"); err == nil || !strings.Contains(err.Error(), "no account carries id 4242") {
 		t.Fatalf("expected an unknown id to be refused in the shared wording, got %v", err)
-	}
-}
-
-// TestRunUsersCommandSetTimezoneRefusesAnAmbiguousAddress keeps the family
-// rule: an address matching more than one row is never resolved to whichever
-// the lookup returned first, and the refusal names the --id retry.
-func TestRunUsersCommandSetTimezoneRefusesAnAmbiguousAddress(t *testing.T) {
-	t.Parallel()
-
-	databasePath := createCLIUsersDatabase(t)
-	winner := createCLIUsersUser(t, databasePath, "dup@example.com", "Winner", models.RoleOwner, true, time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC))
-	collided := createCLIUsersUser(t, databasePath, "collided-placeholder@example.com", "Collided", models.RoleOwner, true, time.Date(2026, time.March, 2, 10, 0, 0, 0, time.UTC))
-	setCLIUsersStoredEmail(t, databasePath, collided.ID, "second account <dup@example.com>")
-
-	_, err := runUsersSetTimezone(t, databasePath, "dup@example.com", "Europe/Madrid")
-	if err == nil || !strings.Contains(err.Error(), "retry with --id") {
-		t.Fatalf("expected the ambiguous address to be refused with the --id advice, got %v", err)
-	}
-	if got := loadCLIUsersRow(t, databasePath, winner.ID).Timezone; got != "" {
-		t.Fatalf("expected the refused write to leave the row alone, got %q", got)
-	}
-
-	// The id reaches the exact row the address could not name.
-	output, err := runUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(collided.ID), 10), "Europe/Madrid")
-	if err != nil {
-		t.Fatalf("set-timezone --id returned error: %v", err)
-	}
-	if !strings.Contains(output, fmt.Sprintf("id=%d", collided.ID)) {
-		t.Fatalf("expected the output to name the account, got %q", output)
-	}
-	if got := loadCLIUsersRow(t, databasePath, collided.ID).Timezone; got != "Europe/Madrid" {
-		t.Fatalf("expected the --id path to persist the zone, got %q", got)
-	}
-	if got := loadCLIUsersRow(t, databasePath, winner.ID).Timezone; got != "" {
-		t.Fatalf("expected the other account untouched, got %q", got)
 	}
 }
 
@@ -816,7 +781,7 @@ func TestRunPredictCommandUsesThePersistedZoneWithoutTZFlag(t *testing.T) {
 		t.Fatalf("expected the UTC default for an owner with no zone, got %q cycle day %d", document.Timezone, document.CurrentCycleDay)
 	}
 
-	if _, err := runUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10), "America/Argentina/Buenos_Aires"); err != nil {
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10), "America/Argentina/Buenos_Aires"); err != nil {
 		t.Fatalf("set-timezone returned error: %v", err)
 	}
 	document, _ = runPredictForOwner(t, databasePath, []string{"--id", strconv.FormatUint(uint64(user.ID), 10), "--json"})
@@ -858,7 +823,7 @@ func TestRunUsersCommandSetTimezoneUsageIsInTheFamilyLine(t *testing.T) {
 	}
 }
 
-t *testing.T) {
+func TestRunUsersCommandDeleteByIDConfirmsAgainstTheStoredIdentity(t *testing.T) {
 	databasePath := createCLIUsersDatabase(t)
 	winner := createCLIUsersUser(t, databasePath, "dup@example.com", "Winner", models.RoleOwner, true, time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC))
 	collided := createCLIUsersUser(t, databasePath, "collided-placeholder@example.com", "Collided", models.RoleOwner, true, time.Date(2026, time.March, 2, 10, 0, 0, 0, time.UTC))

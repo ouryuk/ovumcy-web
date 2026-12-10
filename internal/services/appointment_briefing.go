@@ -34,7 +34,7 @@ func (service *ExportService) BuildBriefingSummary(ctx context.Context, userID u
 	counts := make(map[string]int)
 	for _, logEntry := range logs {
 		seen := make(map[string]struct{})
-		for _, symptomID := range logEntry.SymptomIDs {
+		for _, symptomID := range uniqueSymptomIDs(logEntry.SymptomIDs) {
 			name, ok := symptomNames[symptomID]
 			if !ok {
 				continue

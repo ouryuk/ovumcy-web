@@ -94,15 +94,16 @@ func TestAppointmentBriefingSummarisesLogsCyclesAndSymptoms(t *testing.T) {
 		t.Fatalf("date_from/date_to = %q/%q, want the covered span of the logged entries", payload.DateFrom, payload.DateTo)
 	}
 
-	// cramps on one day (the doubled id collapses), custom on the same day.
+	// cramps on one day (the doubled id collapses), custom on the same day;
+	// equal counts order by name bytewise, so the capitalised name leads.
 	if len(payload.SymptomFrequency) != 2 {
 		t.Fatalf("symptom_frequency = %+v, want two rows", payload.SymptomFrequency)
 	}
-	if payload.SymptomFrequency[0].Name != "cramps" || payload.SymptomFrequency[0].Count != 1 {
-		t.Fatalf("frequency[0] = %+v, want cramps on 1 day", payload.SymptomFrequency[0])
+	if payload.SymptomFrequency[0].Name != "Custom Symptom" || payload.SymptomFrequency[0].Count != 1 {
+		t.Fatalf("frequency[0] = %+v, want Custom Symptom on 1 day", payload.SymptomFrequency[0])
 	}
-	if payload.SymptomFrequency[1].Name != "Custom Symptom" || payload.SymptomFrequency[1].Count != 1 {
-		t.Fatalf("frequency[1] = %+v, want Custom Symptom on 1 day", payload.SymptomFrequency[1])
+	if payload.SymptomFrequency[1].Name != "cramps" || payload.SymptomFrequency[1].Count != 1 {
+		t.Fatalf("frequency[1] = %+v, want cramps on 1 day", payload.SymptomFrequency[1])
 	}
 	if payload.Disclaimer == "" {
 		t.Fatal("briefing carried no medical disclaimer")
@@ -116,7 +117,7 @@ func TestAppointmentBriefingSummarisesLogsCyclesAndSymptoms(t *testing.T) {
 // one the range runs through, even though that cycle started before `from` —
 // a clinician asking about a window wants the straddling cycle too. (All four
 // overlap cases are covered at the service layer by
-// TestFilterBriefingCyclesKeepsCyclesOverlappingTheRange.)
+// TestFilterBriefingCyclesKeepsExactlyTheOverlappingCycles.)
 func TestAppointmentBriefingFiltersCyclesToTheRequestedRange(t *testing.T) {
 	app, database, _ := newOnboardingTestAppWithLocation(t, time.UTC)
 	user, authCookie, today := newStatsOverviewOwner(t, app, database, "briefing-range@example.com")

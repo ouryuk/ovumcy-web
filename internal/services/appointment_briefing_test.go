@@ -3,9 +3,12 @@ package services
 import (
 	"context"
 	"errors"
-	"github.com/ovumcy/ovumcy-web/internal/models"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/ovumcy/ovumcy-web/internal/models"
+	"pgregory.net/rapid"
 )
 
 // briefingDay parses a calendar day for the briefing tests.
@@ -92,25 +95,34 @@ func TestBuildBriefingSummaryPropagatesTheReadFailure(t *testing.T) {
 	}
 }
 
-func TestFilterBriefingCyclesKeepsCyclesOverlappingTheRange(t *testing.T) {
-	entries := []CycleHistoryEntry{
-		{Start: briefingDay(t, "2026-04-01"), End: briefingDay(t, "2026-04-28")}, // ends before the range
-		{Start: briefingDay(t, "2026-04-29"), End: briefingDay(t, "2026-05-26")}, // straddles `from`
-		{Start: briefingDay(t, "2026-05-27"), End: briefingDay(t, "2026-06-23")}, // straddles `to`
-		{Start: briefingDay(t, "2026-06-24"), End: briefingDay(t, "2026-07-21")}, // starts after the range
-		{Start: briefingDay(t, "2026-07-01"), End: briefingDay(t, "2026-07-28")}, // inside the range
-	}
+// A cycle is kept exactly when at least one of its calendar days falls inside
+// the inclusive range, and kept cycles stay in their original order.
+func TestFilterBriefingCyclesKeepsExactlyTheOverlappingCycles(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	from := briefingDay(t, "2026-05-01")
-	to := briefingDay(t, "2026-06-30")
-	got := FilterBriefingCycles(entries, &from, &to, time.UTC)
+	rapid.Check(t, func(t *rapid.T) {
+		first := rapid.IntRange(0, 200).Draw(t, "from")
+		last := first + rapid.IntRange(0, 90).Draw(t, "span")
+		from, to := base.AddDate(0, 0, first), base.AddDate(0, 0, last)
 
-	if len(got) != 3 {
-		t.Fatalf("filtered = %d entries, want the three cycles touching May or June: %+v", len(got), got)
-	}
-	if got[0].Start.Format("2006-01-02") != "2026-04-29" || got[2].Start.Format("2006-01-02") != "2026-07-01" {
-		t.Fatalf("filtered kept the wrong cycles: %+v", got)
-	}
+		var entries, want []CycleHistoryEntry
+		for _, offset := range rapid.SliceOfN(rapid.IntRange(0, 300), 0, 8).Draw(t, "starts") {
+			length := rapid.IntRange(1, 60).Draw(t, "length")
+			entry := CycleHistoryEntry{Start: base.AddDate(0, 0, offset), End: base.AddDate(0, 0, offset+length-1), Length: length}
+			entries = append(entries, entry)
+			for day := offset; day < offset+length; day++ {
+				if day >= first && day <= last {
+					want = append(want, entry)
+					break
+				}
+			}
+		}
+
+		got := FilterBriefingCycles(entries, &from, &to, time.UTC)
+		if !slices.Equal(got, want) {
+			t.Fatalf("filtered %v..%v = %+v, want %+v", from, to, got, want)
+		}
+	})
 }
 
 func TestFilterBriefingCyclesWithNoBoundsKeepsEverything(t *testing.T) {

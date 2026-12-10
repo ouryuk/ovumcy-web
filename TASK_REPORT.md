@@ -1,123 +1,200 @@
-# Task report: `/stats` — a statement about how steady the recorded temperature shift is
+# Cycle history summary — `GET /api/v1/stats/cycles/summary`
+
+Branch: `agent/feature-ovumcy-cyclesummary-20261128-1517` · Commit: `fb30d06c`
 
 ## Why
 
-The "What your history shows" list on `/stats` already carries two families of sentence: how the
-account's own cycle length has moved, and which symptom keeps coming back in the same phase. Both
-read the account's recorded history and neither reads a predicted date, so both survive an account
-whose predictions are suppressed. The cycle history rows underneath them (#1394) already knew a
-temperature shift — the inferred ovulation date on a row comes from the shared "3-over-6" detector —
-but they did not carry the shift day itself, and nothing on the page ever said whether the shift
-lands in the same place cycle after cycle. That was the one piece of recorded history the page
-drew (the temperature chart) but never summarised: an owner with six cycles of temperatures could
-see each shift on the chart and had no sentence to answer "does my shift keep landing on the same
-day?".
+The shipped endpoint (`GET /api/v1/stats/cycles`, scout-ovumcy-cycle-history, 2026-11-08) answers
+*"what were my cycles, one by one"*. It is the right primitive and it is untouched here. But the
+questions an owner (or a client) actually asks — *"am I regular?", "how many of my ovulation days
+are actually backed by my thermometer rather than a formula?", "what is my cycle running at lately?"*
+— all require arithmetic over that list. Today every client (and every future surface) would do
+that arithmetic itself, and would do it slightly differently: a different median rounding rule, a
+population instead of a sample divisor, a different "irregular" threshold. The overview endpoint
+answers the averages but not against the *completed-cycle* set the list publishes, nor the
+confirmed-vs-estimated ovulation split.
+
+A single derived summary, computed once, server-side, from the very entry set the list endpoint
+publishes, keeps those numbers honest and identical everywhere.
 
 ## What
 
-- A third statement family, `bbt_shift_timing`, in the same list, after the cycle-length trend and
-  before the symptom recurrence.
-- It reports the **band** the confirmed shift days fall into: the earliest and the latest cycle day
-  a confirmed shift landed on, across the account's completed cycles. A band that fits inside three
-  cycle days (inclusive) reads as *steady* — "cycle day 14 to 16 across 4 cycles" — and a wider one
-  reads as *variable*, naming the same two numbers.
-- The tier is the same one the phase insights use (`minimumPhaseInsightCycles`, three): fewer than
-  three confirmed shifts is not a regularity, and the family has no hedged wording for a thin
-  sample, so it says nothing at all rather than something soft.
-- The copy describes recorded temperatures only — no fertility status, no conception window — in
-  all six shipped locales, with the plural family the catalogue expects (ru carries one/few/many).
+One vertical slice, four layers, no second cycle-detection algorithm.
 
-## How
+**Service (pure, nil-safe).** `internal/services/cycle_history_summary.go`
 
-- `internal/services/cycle_history.go` — the history rows now carry the shift itself:
-  `ShiftConfirmed` and `FirstHighDay` (the cycle day the first elevated reading landed on). They
-  come from `bbtShiftDayForCycle`, a reader of the shared detector in `cycle_signals.go` over the
-  same series and the same exclusive bound the ovulation inference uses — one detector, one series,
-  two readers. The detector itself is untouched, and the page still has exactly one algorithm
-  deciding what a shift is.
-- `internal/services/stats_history_statements.go` — the builder, the `BandMin`/`BandMax` fields on
-  `StatsStatement` (zero for every other family, which has no band to report) and the documented
-  three-day band width. The builder only counts rows whose temperatures confirmed a shift; a cycle
-  without one says nothing about the shift's timing.
-- `internal/services/stats_page_view_service.go` — the statement is built from
-  `buildCycleHistoryFromLogs`, the same rows the history list and the JSON API serve, so the
-  sentence cannot name a different shift day than the table beneath it. It is built before the
-  symptom-catalogue check, so it survives an account with no symptom catalogue and an account whose
-  predictions are suppressed.
-- `internal/templates/stats.html` — the statements list gains the branch: a small heading row with
-  the temperature icon, the sentence itself, and `data-statement-band="min-max"` alongside the
-  attributes the other families already carry. The list's markup is otherwise untouched.
-- Tests: unit cases for the band (steady, identical, variable, a spread of exactly three days,
-  cycles without a confirmed shift ignored) and for the tier (two shifts, hidden temperature field);
-  a page-view case that the statement survives suppressed predictions; a cycle-history case that the
-  row records the confirmed shift day; a template render case that the band reaches the page; and an
-  API-level render case that reads `data-statement-band`, `data-statement-count` and
-  `data-statement-direction` back off the rendered `/stats` page.
-- Changelog fragment `changelog.d/enhance-ovumcy-shift-timing-statement-20261203-1836.md`.
-- This branch is based on the fork's own `main` line (`7196ad5ed`), which carries the cycle-history
-  rows as `internal/services/cycle_history.go` rather than the upstream
-  `internal/services/stats_cycle_history.go`; the row fields this feature needs were added to the
-  fork's rows, and the detector, the chart and the calendar are untouched. Checks are CI-gated
-  (GitHub Actions) — no build, test or lint was run locally, per the operator rule.
+```go
+func SummarizeCycleHistory(entries []CycleHistoryEntry) CycleHistorySummary
+func CycleHistoryRegularity(count int, stdDevDays float64) string
+func (s *StatsService) BuildCycleHistorySummary(ctx, user, now, location) (CycleHistorySummary, error)
+```
+
+`SummarizeCycleHistory` folds the `[]CycleHistoryEntry` that `BuildCycleHistory` already returns:
+count; mean / median / min / max length; the standard deviation (`StdDevLength`) and the stable
+`Regularity` label computed from it; the confirmed-BBT vs estimated-ovulation counts plus the
+`ConfirmedShare`; a `Trend` of the last `CycleHistoryTrendWindow` (= 6) cycles, oldest first; and
+`LastStart` / `LastLength` for the most recent completed cycle.
+
+- **Pure**: a fold over derived values; no I/O, no clock, no location. It never mutates its input.
+- **Nil-safe**: `nil` and `[]` both yield `Count == 0`, zero aggregates, `Trend` as an **empty
+  non-nil slice**, and `Regularity == "insufficient_data"` — never an error.
+- **No new detection**: `BuildCycleHistorySummary` is literally `BuildCycleHistory` followed by
+  `SummarizeCycleHistory`. The overview log read, `ObservedCycleStarts`/`buildCycles` and
+  `inferBBTOvulationDate` are reused unchanged; the only fallible step is the repository read whose
+  error is passed through.
+
+**API.** `internal/api/stats_cycle_history_summary_dto.go`, `handlers_stats.go`, `routes.go`
+
+- `CycleHistorySummaryResponse` — dates as `YYYY-MM-DD` via `statsOverviewDateLayout`/`statsOverviewDate`
+  exactly like `CycleHistoryEntryResponse`; every unknown aggregate is **null**; `trend_cycles` is
+  `[]` (never null) when empty, so the **field set never drifts** between an empty and a populated
+  response.
+- `GetCycleHistorySummary` mirrors `GetCycleHistory`: `currentUser` → 401, `requestLocation`,
+  service error → `statsFetchErrorSpec`, else `c.JSON`. Empty history is `200`.
+- Registered at `stats.Get("/cycles/summary", handler.OwnerOnly, handler.GetCycleHistorySummary)` —
+  the same `AuthRequired` + `OwnerOnly` group as `stats/cycles`. It inherits the HEAD twin, the
+  owner-only route-table guard, the unsupported-role cookie matrix and the 429 limiter sweep
+  automatically.
+
+**Docs.** `docs/openapi.yaml`: the new path (200/401/403/429, 500 documented centrally as
+cross-cutting) plus `CycleHistorySummary` and `CycleHistoryTrendPoint` schemas. Empty aggregates are
+declared as `type: [T, "null"]` — the OpenAPI 3.1 form the repo uses, not the forbidden `nullable`.
+`changelog.d/feat-stats-cycle-history-summary.md` added.
+
+**Wire shape**
+
+```json
+{
+  "cycle_count": 6,
+  "mean_length_days": 29.1,
+  "median_length_days": 29,
+  "min_length_days": 27,
+  "max_length_days": 32,
+  "length_std_dev_days": 1.94,
+  "regularity": "regular",
+  "bbt_confirmed_cycles": 2,
+  "ovulation_estimated_cycles": 4,
+  "ovulation_unknown_cycles": 0,
+  "confirmed_share": 0.333,
+  "last_cycle_start_date": "2026-11-02",
+  "last_cycle_length_days": 29,
+  "trend_cycles": [{"start_date": "2026-06-01", "length_days": 28}, "…"]
+}
+```
+
+Empty history: `cycle_count: 0`, `regularity: "insufficient_data"`, `trend_cycles: []`, every other
+aggregate `null`.
+
+## How (tests)
+
+- `internal/services/cycle_history_summary_test.go` — table-driven over the pure function:
+  empty (nil **and** `[]`), one cycle, an even count (median = mean of the two middle lengths,
+  rounded half-up like `medianInt`), a steady regular history, one long outlier that must push the
+  label from `regular` to `irregular` (asserted *against* the same fixture with the outlier
+  removed, so the fixture provably isolates it), and mixed confirmed/estimated ovulation. Also:
+  the trend window keeps only the last six, oldest first; the **divisor** is pinned as sample
+  (n-1) and provably ≠ population; `CycleHistoryRegularity` threshold table; non-mutation of
+  inputs; `BuildCycleHistorySummary` agrees with `BuildCycleHistory` on the same logs; the
+  repository error is passed through and the error path still returns a non-nil `Trend`.
+- `internal/api/stats_cycle_history_summary_contract_test.go` — in the style of the per-cycle
+  contract test, driven through the real authenticated request path: 200 with `cycle_count 0` and
+  null aggregates and `trend_cycles: []` for an owner with no logs; the populated case asserts
+  `cycle_count` equals the length of `GET /stats/cycles` (the two endpoints cannot diverge), the
+  length statistics, the label, the ovulation split, the last-cycle date and the oldest-first trend;
+  a cross-owner no-leak case; and `assertCycleHistorySummaryFieldSet` pins the exact published key
+  set in **both** directions (nothing missing, nothing extra) so a null-vs-missing drift fails.
+
+Per the operator rule, no local toolchain ran (no `gofmt`, `go vet`, `go build`, `go test`); CI
+(`ci.yml`) verifies the branch.
+
+## Design calls (overturnable at merge)
+
+### 1. Sample (n−1) vs population (n) divisor — **sample**
+
+`cycleHistoryLengthStdDev` delegates to the existing `stddevInts`, which uses `n-1`.
+
+Rationale: the completed cycles are a small sample, in time, of the owner's *ongoing* cycle
+process — not the population of every cycle she will ever have. At n = 6 the population formula
+understates the spread by ≈9 % (√(6/5) − 1). More decisively: the overview already publishes
+`cycle_length_std_dev` from `stddevInts`, and two endpoints describing the *same* cycle lengths with
+two different divisors would be a bug an owner could see. Delegating (rather than re-implementing)
+makes that impossible.
+
+**To overturn**: change `cycleHistoryLengthStdDev` to divide by `n`. The threshold table in
+`TestCycleHistoryRegularityThresholds` and the divisor test both need updating; nothing else moves.
+
+### 2. Regularity thresholds — floor 3 cycles, then 2.0 / 3.5 days
+
+```
+count < 3                      -> "insufficient_data"
+std dev <  2.0 days            -> "regular"
+2.0 <= std dev < 3.5 days      -> "moderately_irregular"
+std dev >= 3.5 days            -> "irregular"
+```
+
+- **Floor of 3**: with two cycles the standard deviation is just half their difference — noise. The
+  Insights statements already refuse to claim a pattern below three completed cycles
+  (`feat-stats-history-statements.md`); the summary follows that precedent rather than inventing a
+  second floor.
+- **Bands**: the app's existing range-based irregular flag is `irregularCycleSpreadDays = 7`
+  (max − min). A standard deviation is a much tighter statistic than a range, so 3.5 days of
+  standard deviation sits inside roughly that 7-day range — i.e. "already irregular by the
+  overview's own definition" — and 2.0 days is the ordinary month-to-month wobble below it. The
+  three-band split (`regular` / `moderately_irregular` / `irregular`) avoids a single hard cliff.
+
+The labels are a **closed, stable set** (`insufficient_data`, `regular`, `moderately_irregular`,
+`irregular`): clients translate them, never parse them. They describe the recorded spread and name
+no cause — this is not a medical finding. Both numbers live in one named const block beside
+`CycleHistoryRegularity`, documented in Go and in the OpenAPI description.
+
+**To overturn**: edit the two consts; the Go threshold table is the only test that moves.
+
+### 3. Trend window = 6
+
+`CycleHistoryTrendWindow = 6` reuses the overview's `cyclePredictionWindow` value so the summary's
+trend and the overview's recent averages describe the same slice of recently established rhythm.
+Whole-history statistics (min/max/median/mean/std dev) deliberately use **all** completed cycles —
+an outlier is exactly what the owner wants to see — while the trend is the recent window.
+
+### 4. Other explicit choices
+
+- **The summary never re-sorts.** Entry order is the caller's contract (`BuildCycleHistory` is
+  oldest-first); re-sorting would hide a caller that published the list backwards.
+- **Zero means "not computed"**, not "zero days": a cycle is never zero days long
+  (`buildCycleHistoryFromLogs` skips `length <= 0`), so `LastStart.IsZero()` is an unambiguous
+  empty-history marker. The API layer — not the service — decides null vs. zero.
+- **`ovulation_unknown_cycles` is published** alongside confirmed/estimated so the three always sum
+  to `cycle_count`; a client never has to infer the remainder.
+- **`mean_length_days` is a float** (a mean of integers rarely is one); median/min/max are integers
+  because each names a day count.
+- **The trend point carries no ovulation field**: `/stats/cycles` owns that detail; the summary's
+  trend is the length series.
+
+## Tradeoffs
+
+- **Three length statistics against two different windows** (whole-history for min/max/median/mean
+  and std dev; the last six for the trend) is a possible source of confusion: `max_length_days` can
+  name a cycle that does not appear in `trend_cycles`. Documented in the schema; the alternative —
+  restricting every statistic to the window, as the overview does — would make the "one outlier"
+  the summary is meant to surface invisible after it ages out.
+- **The summary recomputes `BuildCycleHistory` on every request**, i.e. the overview log read runs
+  for both endpoints when a client fetches both. That is the price of never caching a derived number
+  that could disagree with the list; the read is already the one `/stats/overview` performs.
+- **The regularity label is categorical**, so two histories with standard deviations 1.99 and 2.01
+  read differently. `length_std_dev_days` is published beside it precisely so a client can draw a
+  continuous measure and use the label only for copy.
+- **Thresholds are product judgement, not clinical guidance.** They are documented as such in both
+  the Go source and the OpenAPI description, and named as overturnable.
 
 ## Next steps
 
-- ~~The rows now carry the inferred ovulation date *and* the shift day, which is what a per-cycle
-  luteal-length statement needs: "your luteal phase ran 12 days in 4 of your 5 cycles" is the next
-  sentence the same rows could carry.~~ **Shipped** — see "Follow-up: the luteal-length statement" below.
-- The export family ships summaries only; a per-cycle shift-day column would let an owner chart the
-  band outside the app, from the same rows the statement reads.
-- The JSON API's cycle-history rows still publish only the ovulation fields. Carrying the confirmed
-  shift day there is a public-contract change with its own pinned spec, so it belongs in its own
-  slice rather than inside a page statement.
-- The three-day band is a reading of the chart, not a clinical threshold. With more history behind an
-  account it could earn a second, wider band (say ±5 days) before the "variable" wording starts
-  to fire on ordinary movement.
-
-## Follow-up: the luteal-length statement (2026-12-05)
-
-**Feature improved:** the shift-timing statement above (`aec71a4b5` / `c5844fbdb`). Its "Next steps" line 1
-said the rows already carried what a per-cycle luteal-length sentence needs; this slice built that sentence.
-
-**What**
-
-- A third stats-history statement family, `luteal_length`, rendered in the same "What your history shows"
-  list directly after the shift-timing row: "Your luteal phase ran 14 days in 4 of your 5 cycles".
-- The length is measured per completed cycle from the inferred ovulation day to the day the next period
-  started, over the same `buildCycleHistoryFromLogs` rows the shift-timing statement reads.
-- Median + spread: when every measured length fits inside a three-day window (the same width as the
-  shift band) the sentence names the lower median and how many cycles ran it; a wider spread gets the
-  variability wording with the shortest and the longest length.
-- Only cycles whose temperatures dated the ovulation count (`OvulationConfirmed`); a row on the
-  length-based estimate would echo the owner's own luteal setting back. Fewer than three measured cycles,
-  or a hidden temperature field, is no statement — `data-statement-direction` backs off entirely.
-
-**How**
-
-- `internal/services/stats_history_statements.go` — `buildLutealLengthStatement`, a pure function with the
-  shift-timing builder's shape and gates; `StatsStatement.Median` (zero for every other family);
-  `statsStatementLutealBandDays = 3`; `lutealLengthOfCycle`.
-- `internal/services/stats_page_view_service.go` — built from the same rows, same visibility gate, straight
-  after the shift-timing statement.
-- `internal/templates/stats.html` — a `luteal_length` branch beside the `bbt_shift_timing` one, with
-  `data-statement-band` for both families; the steady sentence prints `Median Count Total`, the variable one
-  `BandMin BandMax Total`.
-- Locales: `stats.statement_luteal_length_{title,steady,variable}` in **all six** shipped catalogues
-  (en, de, es, fr, it, ru — the four requested plus es/ru, which `locales_parity_test.go` requires).
-- Tests: a table test in `stats_history_statements_test.go` (too little history, identical lengths, a
-  median-in-most window, a two-day spread, a variable spread, estimated ovulations ignored, estimated only);
-  a visibility gate; a page-view case that it survives suppressed predictions; a template render case
-  (steady and variable); and an API-level case reading `data-statement-{key,count,total,band,direction}`
-  back off `/stats`, plus the back-off once temperature tracking is off.
-- Changelog fragment `changelog.d/enhance-ovumcy-luteal-statement-20261205-0620.md`.
-
-**What it unlocks next**
-
-- The per-cycle shift-day **export column** is still open: the export family ships summaries only, and the
-  rows now carry everything such a column needs.
-- The **API contract change** is still open: the JSON cycle-history rows publish only the ovulation fields;
-  carrying the confirmed shift day (and now the luteal length) there is a public-contract change with its own
-  pinned spec, and belongs in its own slice.
-
-**Effort:** small — one pure function, one template branch, six locale blocks, three test files. Checks are
-CI-gated (GitHub Actions); no build, test or lint was run locally, per the operator rule.
+1. **Render it in Insights.** The page already has the cycle stack and the statements section; the
+   summary maps onto a "regularity" line and a confirmed-vs-estimated ovulation note. The label keys
+   would need locale entries (the closed enum makes translation mechanical).
+2. **Surface `confirmed_share` where BBT tracking is off.** For an owner who does not track BBT the
+   value is `0` and the summary reads "everything estimated", which is true but easy to
+   misread — a client should phrase it with the trend, not as a deficiency.
+3. **Let `regularity` travel to `ovumcy summary`.** The operator CLI prints completed-cycle counts;
+   the summary would give it the same label the app shows, from the same fold.
+4. **Consider a window parameter** (`?cycles=N`) if clients ask for a different trend length; the
+   service already takes the window as a const, so this is a small, isolated change.

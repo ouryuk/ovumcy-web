@@ -1011,6 +1011,98 @@ components:
           description: ovulation_date is the length-based model estimate. Always false when ovulation_date is null.
       additionalProperties: false
 
+    CycleHistorySummary:
+      type: object
+      description: |
+        Aggregate reading of the owner's completed cycles, derived from the same
+        entries `CycleHistoryEntry` publishes. Every nullable aggregate is null
+        when `cycle_count` is 0; the field set never changes with the data.
+      required:
+        - cycle_count
+        - mean_length_days
+        - median_length_days
+        - min_length_days
+        - max_length_days
+        - length_std_dev_days
+        - regularity
+        - bbt_confirmed_cycles
+        - ovulation_estimated_cycles
+        - ovulation_unknown_cycles
+        - confirmed_share
+        - last_cycle_start_date
+        - last_cycle_length_days
+        - trend_cycles
+      properties:
+        cycle_count:
+          type: integer
+          minimum: 0
+          description: Number of completed cycles summarised. Always equals the length of `/api/v1/stats/cycles`.
+        mean_length_days:
+          type: [number, "null"]
+          description: Arithmetic mean of the completed cycle lengths; null when cycle_count is 0.
+        median_length_days:
+          type: [integer, "null"]
+          description: Median completed cycle length in days, the mean of the two middle lengths (rounded half up) for an even count; null when cycle_count is 0.
+        min_length_days:
+          type: [integer, "null"]
+          description: Shortest completed cycle length in days; null when cycle_count is 0.
+        max_length_days:
+          type: [integer, "null"]
+          description: Longest completed cycle length in days; null when cycle_count is 0.
+        length_std_dev_days:
+          type: [number, "null"]
+          description: Standard deviation of the completed cycle lengths, sample (n-1) divisor, over the whole history; null when cycle_count is 0.
+        regularity:
+          type: string
+          description: Stable label computed from length_std_dev_days. Translate it, never parse it.
+          enum: [insufficient_data, regular, moderately_irregular, irregular]
+        bbt_confirmed_cycles:
+          type: integer
+          minimum: 0
+          description: Completed cycles whose ovulation day came from the shared thermal detector over the owner's BBT readings.
+        ovulation_estimated_cycles:
+          type: integer
+          minimum: 0
+          description: Completed cycles whose ovulation day is the length-based model estimate.
+        ovulation_unknown_cycles:
+          type: integer
+          minimum: 0
+          description: Completed cycles with neither a confirmed nor an estimated ovulation day. The three ovulation counters always sum to cycle_count.
+        confirmed_share:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+          description: bbt_confirmed_cycles divided by cycle_count; null when cycle_count is 0.
+        last_cycle_start_date:
+          type: [string, "null"]
+          format: date
+          description: Start day of the most recent completed cycle; null when cycle_count is 0.
+        last_cycle_length_days:
+          type: [integer, "null"]
+          description: Length in days of the most recent completed cycle; null when cycle_count is 0.
+        trend_cycles:
+          type: array
+          description: At most the last six completed cycles, oldest first. Empty (not null) when cycle_count is 0.
+          maxItems: 6
+          items: { $ref: '#/components/schemas/CycleHistoryTrendPoint' }
+      additionalProperties: false
+
+    CycleHistoryTrendPoint:
+      type: object
+      description: One point of the summary's trend series.
+      required:
+        - start_date
+        - length_days
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day of the completed cycle.
+        length_days:
+          type: integer
+          description: Calendar days from start_date to the next observed start.
+      additionalProperties: false
+
     ExportJSONEntry:
       type: object
       description: One day in a JSON export. See [docs/export.md](export.md) for the per-field stability contract.
@@ -2145,6 +2237,46 @@ paths:
                 items: { $ref: '#/components/schemas/CycleHistoryEntry' }
             text/csv:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/stats/cycles/summary:
+    get:
+      tags: [stats]
+      summary: Summary of the signed-in user's completed cycles.
+      description: |
+        The aggregate reading of the same completed cycles
+        `/api/v1/stats/cycles` lists, oldest first: how many there are, how long
+        they run, how much they vary, how much of the ovulation picture rests on
+        a recorded BBT shift, and the most recent completed cycle's date. It is
+        derived from that endpoint's own entry set — no second cycle detection —
+        so `cycle_count` always equals the length of `/api/v1/stats/cycles`.
+
+        `length_std_dev_days` is the standard deviation of the completed cycle
+        lengths, computed with the sample (n-1) divisor over the whole history,
+        the same divisor the overview's `cycle_length_std_dev` uses.
+        `regularity` is a stable label computed from it:
+        `"insufficient_data"` below three completed cycles, `"regular"` when the
+        standard deviation is under 2 days, `"moderately_irregular"` from 2 to
+        under 3.5 days, and `"irregular"` at 3.5 days or more. It describes the
+        recorded spread, never a medical finding.
+
+        `trend_cycles` carries at most the last six completed cycles, oldest
+        first. `bbt_confirmed_cycles`, `ovulation_estimated_cycles` and
+        `ovulation_unknown_cycles` always sum to `cycle_count`, and
+        `confirmed_share` is `bbt_confirmed_cycles / cycle_count`.
+
+        Every aggregate is `null` when the history is empty (`cycle_count` 0)
+        and `trend_cycles` is then `[]`: the field set never changes with the
+        data, so a client tells "no completed cycles yet" from a missing field.
+        An owner with no completed cycles receives 200, not an error.
+      responses:
+        '200':
+          description: Cycle history summary payload.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CycleHistorySummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }

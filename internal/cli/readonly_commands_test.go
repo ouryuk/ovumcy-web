@@ -139,7 +139,7 @@ func TestSummaryWindowEndsOnTheOwnersCalendarDay(t *testing.T) {
 	runAt := func(args []string) SummaryDocument {
 		t.Helper()
 		pinSummaryClock(t)
-		pinCLIClock(t, &summaryNow, time.Date(2026, time.March, 8, 1, 0, 0, 0, time.UTC))
+		setSummaryClock(func() time.Time { return time.Date(2026, time.March, 8, 1, 0, 0, 0, time.UTC) })
 
 		var output bytes.Buffer
 		if err := runSummaryCommand(db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath}, args, &output); err != nil {
@@ -293,6 +293,11 @@ func TestReadOnlyCommandsDoNotTouchTheDatabaseFile(t *testing.T) {
 	// point is to prove the fingerprint measures writes, not to exercise gorm.
 	if err := database.Exec("UPDATE users SET timezone = ?", "America/Chicago").Error; err != nil {
 		t.Fatalf("control write: %v", err)
+	}
+	// The database is in WAL mode: the UPDATE sits in the -wal sidecar until a
+	// checkpoint moves it into the data file this fingerprint reads.
+	if err := database.Exec("PRAGMA wal_checkpoint(TRUNCATE)").Error; err != nil {
+		t.Fatalf("checkpoint control write: %v", err)
 	}
 	if sqlDB, handleErr := database.DB(); handleErr == nil {
 		_ = sqlDB.Close()

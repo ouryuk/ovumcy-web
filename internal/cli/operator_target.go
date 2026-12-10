@@ -32,10 +32,10 @@ func errOperatorIDNotPositive(userID uint) error {
 }
 
 // parseOperatorUserID parses one --id value. Pointing every subcommand at this
-// function keeps the accepted vocabulary, the 32/64-bit truncation behaviour
-// and the rejection of a non-positive id identical across all of them.
+// function keeps the accepted vocabulary, the rejection of an id too large for a
+// uint and the rejection of a non-positive id identical across all of them.
 func parseOperatorUserID(value string) (uint, error) {
-	parsed, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
+	parsed, err := strconv.ParseUint(strings.TrimSpace(value), 10, 0)
 	if err != nil {
 		return 0, err
 	}

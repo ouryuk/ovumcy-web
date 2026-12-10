@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ovumcy/ovumcy-web/internal/db"
 	"github.com/ovumcy/ovumcy-web/internal/models"
@@ -33,15 +32,6 @@ func setCLIUserTimezone(t *testing.T, databasePath string, userID uint, timezone
 	if err := database.Model(&models.User{}).Where("id = ?", userID).Update("timezone", timezone).Error; err != nil {
 		t.Fatalf("set timezone: %v", err)
 	}
-}
-
-// pinCLIClock swaps one command's clock var for the duration of a test.
-func pinCLIClock(t *testing.T, clockVar *func() time.Time, pinned time.Time) {
-	t.Helper()
-	previous := *clockVar
-	pinnedAt := pinned
-	*clockVar = func() time.Time { return pinnedAt }
-	t.Cleanup(func() { *clockVar = previous })
 }
 
 // failingWriter is an io.Writer that refuses every write, standing in for a

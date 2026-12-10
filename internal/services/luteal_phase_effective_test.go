@@ -248,3 +248,22 @@ func TestLowerMiddleMedian(t *testing.T) {
 		})
 	}
 }
+
+// TestEffectiveLutealPhaseFallsBackToUTCWithoutALocation pins the nil-location
+// guard: a caller that passes no location gets the same resolution as one
+// that names UTC explicitly, rather than a nil dereference.
+func TestEffectiveLutealPhaseFallsBackToUTCWithoutALocation(t *testing.T) {
+	t.Parallel()
+
+	user, logs, now := measuredLutealFixture(t, 28, []int{15, 15, 18})
+	stats := BuildCycleStats(logs, now)
+
+	withoutLocation := resolveEffectiveLutealPhase(user, logs, stats, now, nil)
+	withUTC := resolveEffectiveLutealPhase(user, logs, stats, now, time.UTC)
+	if withoutLocation != withUTC {
+		t.Fatalf("resolution without a location = %+v, want the UTC resolution %+v", withoutLocation, withUTC)
+	}
+	if withoutLocation.Source != LutealPhaseSourceMeasured {
+		t.Fatalf("effective source = %q, want %q", withoutLocation.Source, LutealPhaseSourceMeasured)
+	}
+}

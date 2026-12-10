@@ -40,12 +40,6 @@ func TestSanitizeBackNavigationValue(t *testing.T) {
 			wantOK: true,
 		},
 		{
-			name:   "an unparseable query keeps the path and drops the whole query",
-			value:  "/login?email=%zz",
-			want:   "/login",
-			wantOK: true,
-		},
-		{
 			// Nesting stops after one level: the inner `back` is not recursed
 			// into, it is dropped along with the rest of the unrecognised query.
 			name:   "a nested back is not recursed into",
@@ -60,6 +54,7 @@ func TestSanitizeBackNavigationValue(t *testing.T) {
 		{name: "a path that is not absolute is refused", value: "dashboard", wantOK: false},
 		{name: "a CR in the value is refused", value: "/dashboard\r\nSet-Cookie: x=1", wantOK: false},
 		{name: "an empty value is refused", value: "", wantOK: false},
+		{name: "a value with an unparseable query is refused whole", value: "/login?email=%zz", wantOK: false},
 		{name: "a whitespace-only value is refused", value: "   ", wantOK: false},
 
 		// The route character set on top of SanitizeRedirectPath's structural

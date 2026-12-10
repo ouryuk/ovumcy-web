@@ -43,6 +43,7 @@ func (handler *Handler) buildDashboardViewData(ctx context.Context, user *models
 		"DisplayOvulationConfirmed":             viewData.CycleContext.DisplayOvulationConfirmed,
 		"DisplayOvulationExact":                 viewData.CycleContext.DisplayOvulationExact,
 		"DisplayOvulationImpossible":            viewData.CycleContext.DisplayOvulationImpossible,
+		"DisplayLutealPhaseSource":              viewData.CycleContext.DisplayLutealPhaseSource,
 		"NextPeriodEstimatePaused":              viewData.CycleContext.NextPeriodEstimatePaused,
 		"NextPeriodInPast":                      viewData.CycleContext.NextPeriodInPast,
 		"OvulationInPast":                       viewData.CycleContext.OvulationInPast,

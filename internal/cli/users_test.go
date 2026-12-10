@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -661,6 +662,167 @@ func TestRunUsersCommandSetEmailRejectsADecoratedAddressAndAnUnknownID(t *testin
 	}
 }
 
+// execUsersSetTimezone drives the command with the output captured, so the
+// assertions can read both the error and what the operator was told.
+func execUsersSetTimezone(t *testing.T, databasePath string, args ...string) (string, error) {
+	t.Helper()
+
+	var output bytes.Buffer
+	err := runUsersCommand(
+		db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath},
+		append([]string{"set-timezone"}, args...),
+		"",
+		strings.NewReader(""),
+		&output,
+	)
+	return output.String(), err
+}
+
+// TestRunUsersCommandSetTimezoneGivesACLIProvisionedOwnerAZone covers the gap
+// the command exists for: an owner created by `users create` has an empty
+// users.timezone until a browser reports one, and every reminder and feed date
+// was computed in the server's zone meanwhile. Both handles must write the
+// column and nothing else — no session revocation, the email untouched.
+func TestRunUsersCommandSetTimezoneGivesACLIProvisionedOwnerAZone(t *testing.T) {
+	t.Parallel()
+
+	databasePath := createCLIUsersDatabase(t)
+	byID := createCLIUsersUser(t, databasePath, "one@example.com", "One", models.RoleOwner, true, time.Now().UTC())
+	byEmail := createCLIUsersUser(t, databasePath, "two@example.com", "Two", models.RoleOwner, true, time.Now().UTC())
+
+	output, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
+	if err != nil {
+		t.Fatalf("set-timezone --id returned error: %v", err)
+	}
+	if !strings.Contains(output, fmt.Sprintf("id=%d", byID.ID)) || !strings.Contains(output, "Europe/Madrid") {
+		t.Fatalf("expected the output to name the account and the zone, got %q", output)
+	}
+	row := loadCLIUsersRow(t, databasePath, byID.ID)
+	if row.Timezone != "Europe/Madrid" {
+		t.Fatalf("expected the --id path to persist the zone, got %q", row.Timezone)
+	}
+	if row.Email != "one@example.com" || row.AuthSessionVersion != byID.AuthSessionVersion {
+		t.Fatalf("expected only the zone to move, got email=%q session_version=%d (was %d)", row.Email, row.AuthSessionVersion, byID.AuthSessionVersion)
+	}
+
+	output, err = execUsersSetTimezone(t, databasePath, "two@example.com", "America/Argentina/Buenos_Aires")
+	if err != nil {
+		t.Fatalf("set-timezone <email> returned error: %v", err)
+	}
+	if !strings.Contains(output, fmt.Sprintf("id=%d", byEmail.ID)) || !strings.Contains(output, "America/Argentina/Buenos_Aires") {
+		t.Fatalf("expected the output to name the account and the zone, got %q", output)
+	}
+	if got := loadCLIUsersRow(t, databasePath, byEmail.ID).Timezone; got != "America/Argentina/Buenos_Aires" {
+		t.Fatalf("expected the email path to persist the zone, got %q", got)
+	}
+	if got := loadCLIUsersRow(t, databasePath, byID.ID).Timezone; got != "Europe/Madrid" {
+		t.Fatalf("expected the other account untouched, got %q", got)
+	}
+
+	// A re-run with the stored zone is reported as the no-op it is.
+	output, err = execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(byID.ID), 10), "Europe/Madrid")
+	if err != nil || !strings.Contains(output, "nothing was changed") {
+		t.Fatalf("expected the re-run to be a reported no-op, got %q (%v)", output, err)
+	}
+}
+
+// TestRunUsersCommandSetTimezoneRefusesAZoneTheReadersCouldNotLoad pins the
+// refusal AND that it happens before the row: an abbreviation, the "Local"
+// token, and an unknown name are all refused with the IANA hint, and the
+// stored zone stays exactly as it was; a missing zone is a usage error. "Local" is the one that matters most:
+// time.LoadLocation accepts it, and persisting it would pin the owner to the
+// server's zone under a name that looks like a choice.
+func TestRunUsersCommandSetTimezoneRefusesAZoneTheReadersCouldNotLoad(t *testing.T) {
+	t.Parallel()
+
+	databasePath := createCLIUsersDatabase(t)
+	user := createCLIUsersUser(t, databasePath, "owner@example.com", "Owner", models.RoleOwner, true, time.Now().UTC())
+	setCLIUsersStoredTimezone(t, databasePath, user.ID, "Europe/Belgrade")
+
+	for _, zone := range []string{"CET", "Local", "Mars/Olympus_Mons"} {
+		args := []string{"--id", strconv.FormatUint(uint64(user.ID), 10), zone}
+		_, err := execUsersSetTimezone(t, databasePath, args...)
+		if err == nil {
+			t.Fatalf("expected zone %q to be refused", zone)
+		}
+		if !strings.Contains(err.Error(), "invalid timezone") || !strings.Contains(err.Error(), "IANA") {
+			t.Fatalf("expected zone %q to be refused with the IANA hint, got %v", zone, err)
+		}
+		if got := loadCLIUsersRow(t, databasePath, user.ID).Timezone; got != "Europe/Belgrade" {
+			t.Fatalf("expected the refused zone %q to leave the row alone, got %q", zone, got)
+		}
+	}
+
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10)); err == nil || !strings.Contains(err.Error(), "usage:") {
+		t.Fatalf("expected a missing zone to be a usage error, got %v", err)
+	}
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", "4242", "Europe/Madrid"); err == nil || !strings.Contains(err.Error(), "no account carries id 4242") {
+		t.Fatalf("expected an unknown id to be refused in the shared wording, got %v", err)
+	}
+}
+
+// TestRunPredictCommandUsesThePersistedZoneWithoutTZFlag proves the round
+// trip end to end: the zone `users set-timezone` stores is the zone `predict`
+// projects in when no --tz overrides it, so an owner the operator placed in a
+// zone sees the same dates here that the reminder pass will compute. The
+// pinned instant is 2026-03-27 02:30 UTC — still 2026-03-26 in Buenos
+// Aires — so the two zones land on different "today"s (cycle day 2 vs 3)
+// and a UTC default would be distinguishable. `as_of` reports the pinned
+// UTC instant's date in every zone, as before; the cycle day is where the
+// zone shows.
+func TestRunPredictCommandUsesThePersistedZoneWithoutTZFlag(t *testing.T) {
+	databasePath := createCLIUsersDatabase(t)
+	user := seedPredictFixture(t, databasePath)
+	pinPredictNow(t, time.Date(2026, time.March, 27, 2, 30, 0, 0, time.UTC))
+
+	// Before: no persisted zone, the UTC default, as before this command.
+	document, _ := runPredictForOwner(t, databasePath, []string{"--id", strconv.FormatUint(uint64(user.ID), 10), "--json"})
+	if document.Timezone != "UTC" || document.CurrentCycleDay != 3 {
+		t.Fatalf("expected the UTC default for an owner with no zone, got %q cycle day %d", document.Timezone, document.CurrentCycleDay)
+	}
+
+	if _, err := execUsersSetTimezone(t, databasePath, "--id", strconv.FormatUint(uint64(user.ID), 10), "America/Argentina/Buenos_Aires"); err != nil {
+		t.Fatalf("set-timezone returned error: %v", err)
+	}
+	document, _ = runPredictForOwner(t, databasePath, []string{"--id", strconv.FormatUint(uint64(user.ID), 10), "--json"})
+	if document.Timezone != "America/Argentina/Buenos_Aires" || document.CurrentCycleDay != 2 {
+		t.Fatalf("expected the stored zone to drive the projection, got %q cycle day %d", document.Timezone, document.CurrentCycleDay)
+	}
+
+	// An explicit --tz still wins over the stored zone.
+	document, _ = runPredictForOwner(t, databasePath, []string{"--id", strconv.FormatUint(uint64(user.ID), 10), "--tz", "UTC", "--json"})
+	if document.Timezone != "UTC" || document.CurrentCycleDay != 3 {
+		t.Fatalf("expected --tz to override the stored zone, got %q cycle day %d", document.Timezone, document.CurrentCycleDay)
+	}
+}
+
+// TestRunUsersCommandSetTimezoneUsageIsInTheFamilyLine pins the usage strings,
+// which are the only documentation an operator who mistypes the command gets.
+func TestRunUsersCommandSetTimezoneUsageIsInTheFamilyLine(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{{}, {"nope"}} {
+		err := runUsersCommand(db.Config{Driver: db.DriverSQLite, SQLitePath: filepath.Join(t.TempDir(), "none.db")}, args, "", strings.NewReader(""), &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "set-timezone") {
+			t.Fatalf("expected the family usage line to name set-timezone for %v, got %v", args, err)
+		}
+	}
+	if _, err := parseUsersSetTimezoneArgs([]string{"--id", "7"}); err == nil || !strings.Contains(err.Error(), "usage: ovumcy users set-timezone <email>|--id <id> <IANA zone>") {
+		t.Fatalf("expected the set-timezone usage, got %v", err)
+	}
+	// Both handles at once, a second positional, and an unknown flag are all
+	// usage errors rather than a guess at which was meant.
+	for _, args := range [][]string{{"--id", "7", "a@example.com", "Europe/Madrid"}, {"a@example.com", "Europe/Madrid", "Extra/Zone"}, {"a@example.com", "--json"}} {
+		if _, err := parseUsersSetTimezoneArgs(args); err == nil {
+			t.Fatalf("expected %v to be a usage error", args)
+		}
+	}
+	opts, err := parseUsersSetTimezoneArgs([]string{"--id=7", "Europe/Madrid"})
+	if err != nil || opts.userID != 7 || opts.timezone != "Europe/Madrid" || opts.email != "" {
+		t.Fatalf("expected the flag=value form to parse, got %+v (%v)", opts, err)
+	}
+}
+
 func TestRunUsersCommandDeleteByIDConfirmsAgainstTheStoredIdentity(t *testing.T) {
 	databasePath := createCLIUsersDatabase(t)
 	winner := createCLIUsersUser(t, databasePath, "dup@example.com", "Winner", models.RoleOwner, true, time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC))
@@ -703,6 +865,24 @@ func setCLIUsersStoredEmail(t *testing.T, databasePath string, userID uint, emai
 
 	if err := database.Model(&models.User{}).Where("id = ?", userID).Update("email", email).Error; err != nil {
 		t.Fatalf("store legacy email: %v", err)
+	}
+}
+
+func setCLIUsersStoredTimezone(t *testing.T, databasePath string, userID uint, timezone string) {
+	t.Helper()
+
+	database, err := db.OpenDatabase(db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	sqlDB, err := database.DB()
+	if err != nil {
+		t.Fatalf("open sql db: %v", err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+
+	if err := database.Model(&models.User{}).Where("id = ?", userID).Update("timezone", timezone).Error; err != nil {
+		t.Fatalf("store timezone: %v", err)
 	}
 }
 

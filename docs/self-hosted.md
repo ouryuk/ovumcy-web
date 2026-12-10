@@ -282,6 +282,15 @@ docker exec -it ovumcy /app/ovumcy reset-password owner@example.com
 printf '%s\n' "$NEW_PASSWORD" | docker exec -i ovumcy /app/ovumcy reset-password owner@example.com
 ```
 
+**Give CLI-provisioned owners a timezone.** Reminders and the calendar feed decide which day is "today" in the owner's persisted timezone, and fall back to the server's own zone when none is stored. The browser captures it on the first visit; an owner created with `users create` who only uses the webhook or the feed never gets one, so set it for them right after provisioning:
+
+```bash
+docker compose exec ovumcy /app/ovumcy users set-timezone owner@example.com Europe/Madrid
+docker compose exec ovumcy /app/ovumcy users set-timezone --id 7 America/Argentina/Buenos_Aires
+```
+
+Pass an IANA zone name exactly as `time.LoadLocation` spells it (no abbreviations such as `CET`, and not `Local`); anything else is refused and nothing is written. The command updates only `users.timezone` — no session is revoked, the password and email are untouched — and the owner's next browser visit re-captures the zone it observes, as for any account. An address that matches more than one row is refused, naming the ids; retry with `--id`.
+
 Use the scripted form when you need to recover several accounts at once — for example after a `SECRET_KEY` rotation, where every 2FA-enabled owner needs a way back in.
 
 **`reset-password` and `users delete` need the server's own restore fence.** Both remove calendar-feed access, and both confirm and advance the same fence the server uses before that removal is allowed to happen. Run them inside the container, where `CALENDAR_FEED_FENCE_PATH` and the mounted `ovumcy_fence` volume are the server's own — `docker exec` on the running container, or `docker compose run --rm ovumcy /app/ovumcy ...` with the same volumes when it is not up. From a host shell that cannot see that file they refuse and change nothing, naming the variable and what to run instead; an instance that has never started with a fence configured is refused too, because there is nothing yet to advance. See [Calendar Feed Restore Fence](#calendar-feed-restore-fence).
@@ -312,6 +321,7 @@ docker exec ovumcy /app/ovumcy predict owner@example.com --json
 
 - `export` writes every daily log, the symptom vocabulary as the owner defined it, and the cycle-start dates — never auth material (password/recovery hashes, webhook endpoints). It goes to stdout, or to `--out <path>`, a file created with mode `0600` inside the container; redirecting stdout to a host file (as above) is the usual way to get it off the host-less filesystem. The output is intimate health data: treat the captured file like the database volume.
 - `summary` covers a `--days 7|30|90` window (default `30`): adherence, symptom tallies, best/worst mood days and the longest logging streak.
+- `predict` without `--tz` projects in the owner's persisted timezone (`users set-timezone`, or the browser's capture), falling back to `UTC` when none is stored; `--tz` overrides it for that call.
 - `trends` uses the owner's full history and the same completed-cycle phase contexts the stats page uses; `--tz` (IANA name, default `UTC`) decides which calendar day a log falls on. Symptoms and moods are both counted over the completed cycles the owner has, with no minimum, so a phase with `total_days` 0 in the JSON — or no numbers beside its name in the table — recorded neither, and is empty rather than withheld.
 - `predict` reuses the dashboard's derivation (`services.BuildCycleStatsFromLogs`), so it reports what the dashboard would for that account at that instant. It prints where the owner stands today and the cycle basis the projection rests on (completed cycles, median, predicted cycle and period lengths, luteal phase). While a pregnancy pause is active the projection is suppressed and the output says so; with no cycle history it says nothing can be projected yet; and the output always carries the projection disclaimer (*these dates are projections from past cycles, not guarantees*), in the table and in the JSON `disclaimer` field alike. The math is described in [docs/cycle-prediction.md](cycle-prediction.md).
 - Each `--json` payload carries a `schema` tag — `ovumcy-export/v1`, `ovumcy-summary/v1`, `ovumcy-trends/v1`, `ovumcy-predict/v1` — so a script can detect which shape it is reading.

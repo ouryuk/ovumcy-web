@@ -23,8 +23,8 @@ func TestRunUsersCommandUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "missing subcommand", args: nil, want: "usage: ovumcy users <list|delete|create|set-email>"},
-		{name: "unknown subcommand", args: []string{"export"}, want: "usage: ovumcy users <list|delete|create|set-email>"},
+		{name: "missing subcommand", args: nil, want: "usage: ovumcy users <list|delete|create|set-email|set-timezone>"},
+		{name: "unknown subcommand", args: []string{"export"}, want: "usage: ovumcy users <list|delete|create|set-email|set-timezone>"},
 		{name: "list with extra arg", args: []string{"list", "extra"}, want: "usage: ovumcy users list"},
 		{name: "delete without a handle", args: []string{"delete"}, want: usersDeleteUsage},
 		{name: "set-email without arguments", args: []string{"set-email"}, want: usersSetEmailUsage},

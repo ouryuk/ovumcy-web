@@ -21,11 +21,18 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
 
+    // The Insights sparkline helper is authored in JS with JSDoc types
+    // (web/src/js/stats-sparkline.js). checkJs checks it with the same strict
+    // flags as the specs, so a mistyped vertex or a wrong option name fails
+    // the type check instead of reaching the browser.
+    "allowJs": true,
+    "checkJs": true,
+
     "isolatedModules": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["e2e/**/*.ts", "playwright.config.ts", "web/src/js/stats-sparkline.js"]
 }

@@ -26,14 +26,13 @@ command prints this same derivation from the shell — see
 |-------|---------|--------|
 | `periodStart` | First day of the current menstrual period (cycle day 1) | Detected from logged period days |
 | `cycleLength` | Length of the cycle in days | Median of observed cycles, or the user's configured value |
-| `lutealPhase` | Days that **follow** ovulation, up to and including the day before the next period | **14-day** default, refined toward the owner's own value from logged BBT / cervical-mucus signals when enough cycles carry them |
+| `lutealPhase` | Days that **follow** ovulation, up to and including the day before the next period | **14-day** default, refined toward the owner's own value from their **measured luteal phase** (the length their completed cycles actually ran) when enough cycles carry confirmed ovulations, else from logged BBT / cervical-mucus signals when enough cycles carry them |
 
 ## The model
 
 The model rests on one physiological assumption: **the luteal phase (the days
 after ovulation, up to the next period) is relatively stable per person** —
-modelled at ~14 days by default, and refined toward the owner's own value when
-logged signals allow — while the follicular phase (period → ovulation) absorbs
+modelled at ~14 days by default, and refined toward the owner's own value — first from their **measured luteal phase** (the length their completed cycles actually ran), then from logged BBT/cervical-mucus signals — when logged signals allow — while the follicular phase (period → ovulation) absorbs
 the variation in cycle length. So ovulation is counted *backwards* from the next
 expected period.
 
@@ -41,12 +40,36 @@ expected period.
 
 | Constant | Value | Role |
 |----------|-------|------|
-| `defaultLutealPhaseDays` | 14 | Default luteal phase, used when it is not refined from logged signals |
+| `defaultLutealPhaseDays` | 14 | Default luteal phase, used when neither the measured phase nor an inference from logged signals is available |
 | `minLutealPhaseDays` | 10 | Lower clamp for the luteal phase |
 | `minOvulationCycleDay` | 5 | Ovulation may not fall before cycle day 5 |
 | (min cycle for a prediction) | 15 | `minLutealPhaseDays + minOvulationCycleDay` |
 
-### Step 1 — resolve the luteal phase
+### Step 1 — resolve the luteal phase: three-tier precedence
+
+The projection consumes the luteal phase in a fixed order. The first tier that
+produces a value wins; the clamps below are applied to whatever that value is.
+
+1. **MEASURED — the owner's own completed cycles**  
+   The median luteal length across the owner's completed cycles whose
+   ovulations were **confirmed by basal body temperature** (the same cycles the
+   stats page's luteal-length statement reports, for at least three measured
+   cycles). The per-cycle length is measured as the days between the confirmed
+   ovulation date and the next period start (the parameter the model consumes,
+   not the calendar span that counts the ovulation day). The median is the
+   **lower middle** of the sorted lengths: for an even sample it names a length
+   a cycle actually ran, not a half-day no cycle did.
+
+2. **INFERRED — the owner's logged signals**  
+   The average luteal length over cycles whose ovulations were inferred from
+   basal body temperature shifts or cervical-mucus peaks (the existing `InferUserLutealPhase` path). Samples below the 10-day floor or above 20 days
+   are discarded before averaging; at least two surviving samples are required.
+
+3. **DEFAULT — the model constant**  
+   The 14-day model constant (`defaultLutealPhaseDays`), or the stored cache of
+   an earlier inference (the `LutealPhase` column) when it differs from 14.
+
+The clamps are the model's own and are unchanged by the new path:
 
 ```
 luteal ≤ 0          → 14   (default)
@@ -158,29 +181,43 @@ These are the exact cases asserted by the reference tests.
   than the mean, so a single missed-log gap that merges two cycles cannot skew
   the estimate. When there is not enough history, the owner's configured value
   is used — for the next-period estimate only; see "First cycle" below.
-- **Luteal phase** defaults to the fixed 14-day model value, but is refined for
-  the owner when their logs carry enough signal: when basal body temperature or
-  cervical-mucus entries place the ovulation inside past cycles, each of those
-  observations becomes a luteal length by Step 2a and the average of them
-  replaces the default. A cycle whose inferred luteal length falls outside a
-  10–20 day window is **discarded** from that average rather than pulled to the
-  nearest edge of it, and the refinement needs at least two surviving cycles, so
-  a single odd reading cannot move the estimate on its own. That window is an
-  engineering outlier filter over *inferred* lengths, not a clinical boundary:
-  luteal phases at or below its floor occur and are ordinary — a TTC cohort
-  anchored on ovulation tests put 18 % of cycles at 11 days or fewer counting
-  the ovulation day itself, which is 10 or fewer on the count this document
-  uses, which excludes it — so a discarded sample is one this inference declines
-  to average, never a measurement shown to be wrong and never a statement about
-  the owner's body. The cervical-mucus signal estimates ovulation as the day
-  after the last egg-white (peak-quality) mucus day of the cycle; self-observed
-  peak days can differ from reference ovulation by a day or more, which is
-  another reason the inferred luteal length stays an estimate. With little or no
-  such data, or with fewer than two surviving samples, the fixed 14-day default
-  stands — it is the model's constant, not a value observed from this owner, and
-  no surface may present it as evidence of a personalised luteal phase.
-  Individual luteal phases vary (commonly 11–17 days), which is one reason
-  predictions remain estimates.
+- **Luteal phase** is resolved in a three-tier precedence (see Step 1 above):
+  1. **MEASURED — the owner's own completed cycles**  
+     The **median** luteal length across the owner's completed cycles whose
+     ovulations were **confirmed by basal body temperature** (the same cycles the
+     stats page's luteal-length statement reports, for at least three measured
+     cycles). The per-cycle length is measured as the days between the confirmed
+     ovulation date and the next period start (the parameter the model consumes,
+     not the calendar span that counts the ovulation day). The median is the
+     **lower middle** of the sorted lengths: for an even sample it names a length
+     a cycle actually ran, not a half-day no cycle did.
+  2. **INFERRED — the owner's logged signals**  
+     The **average** luteal length over cycles whose ovulations were inferred from
+     basal body temperature shifts or cervical-mucus peaks (the existing
+     `InferUserLutealPhase` path). A cycle whose inferred luteal length falls
+     outside a 10–20 day window is **discarded** from that average rather than
+     pulled to the nearest edge of it, and the refinement needs at least two
+     surviving cycles, so a single odd reading cannot move the estimate on its
+     own. That window is an engineering outlier filter over *inferred* lengths,
+     not a clinical boundary: luteal phases at or below its floor occur and are
+     ordinary — a TTC cohort anchored on ovulation tests put 18 % of cycles at
+     11 days or fewer counting the ovulation day itself, which is 10 or fewer on
+     the count this document uses, which excludes it — so a discarded sample is
+     one this inference declines to average, never a measurement shown to be
+     wrong and never a statement about the owner's body. The cervical-mucus
+     signal estimates ovulation as the day after the last egg-white
+     (peak-quality) mucus day of the cycle; self-observed peak days can differ
+     from reference ovulation by a day or more, which is another reason the
+     inferred luteal length stays an estimate.
+  3. **DEFAULT — the model constant**  
+     The 14-day model constant (`defaultLutealPhaseDays`), or the stored cache of
+     an earlier inference (the `LutealPhase` column) when it differs from 14.
+     With little or no signal data, or with fewer than two surviving samples for
+     the inference, and fewer than three measured cycles for the measurement,
+     the fixed 14-day default stands — it is the model's constant, not a value
+     observed from this owner, and no surface may present it as evidence of a
+     personalised luteal phase. Individual luteal phases vary (commonly 11–17
+     days), which is one reason predictions remain estimates.
 - For irregular cycles the app widens the prediction into a range rather than a
   single date. The range and variability statistics (shortest/longest cycle and
   the sample standard deviation) are computed over the same recent-cycle window

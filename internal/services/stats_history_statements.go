@@ -89,7 +89,7 @@ type StatsStatement struct {
 	BandMax     int
 	// Median is the luteal-length family's median luteal length in days, and
 	// is zero for every other family.
-	Median     int
+	Median int
 }
 
 // buildCycleLengthTrendStatement compares the recent half of the account's
@@ -270,9 +270,11 @@ func buildLutealLengthStatement(rows []CycleHistoryEntry, visibility TrackingVis
 
 	// The median is the lower middle of the sorted lengths, so an even sample
 	// names a length a cycle actually ran rather than a half-day no cycle did.
-	median := append([]int(nil), lengths...)
-	sort.Ints(median)
-	medianLength := median[(len(median)-1)/2]
+	// It is lowerMiddleMedian (luteal_phase_effective.go), the same rule the
+	// prediction's effective luteal phase resolves the measured lengths with,
+	// so the number this statement prints and the number the projection
+	// consumes cannot drift apart.
+	medianLength := lowerMiddleMedian(lengths)
 	atMedian := 0
 	for _, length := range lengths {
 		if length == medianLength {

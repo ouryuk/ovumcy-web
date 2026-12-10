@@ -395,6 +395,7 @@
   "dashboard.ovulation_estimate": "ориентировочно %s",
   "dashboard.ovulation_need_cycles": "нужно 3 завершённых цикла, чтобы Ovumcy показал диапазон овуляции",
   "dashboard.ovulation_approximate": "(приблизительно)",
+  "dashboard.ovulation_from_own_history": "(из твоей истории циклов)",
   "medical.disclaimer": "Прогнозы — это оценки, а не медицинский совет и не метод контрацепции.",
   "dashboard.reminder_banner_period_today": "Месячные ожидаются сегодня",
   "dashboard.reminder_banner_period_tomorrow": "Месячные ожидаются завтра",

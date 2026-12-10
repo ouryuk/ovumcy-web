@@ -267,7 +267,7 @@ func parseForecastAccuracyArgs(args []string) (forecastAccuracyOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
+			parsed, err := strconv.ParseUint(value, 10, strconv.IntSize)
 			if err != nil {
 				return forecastAccuracyOptions{}, errors.New(forecastAccuracyUsage)
 			}

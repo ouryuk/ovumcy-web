@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ovumcy/ovumcy-web/internal/db"
@@ -31,9 +32,18 @@ const summarySchemaVersion = "ovumcy-summary/v1"
 // comparing an all-time number against a monthly habit.
 var summaryWindows = map[int]bool{7: true, 30: true, 90: true}
 
-// summaryNow resolves "today" for the window's end. It is a variable so tests
-// can pin the clock; production callers never touch it.
-var summaryNow = func() time.Time { return time.Now().UTC() }
+// summaryClock resolves "today" for the window's end. Tests pin it through
+// setSummaryClock; production callers never touch it. It is an atomic.Value so
+// parallel tests that pin (and unpin) the clock never race with a concurrent
+// reader in another test.
+var summaryClock atomic.Value // func() time.Time
+
+func init() { summaryClock.Store(func() time.Time { return time.Now().UTC() }) }
+
+// setSummaryClock installs the clock the summary window reads "today" from.
+func setSummaryClock(now func() time.Time) { summaryClock.Store(now) }
+
+func summaryNow() time.Time { return summaryClock.Load().(func() time.Time)() }
 
 // summaryOptions holds the parsed `summary` arguments. The email/id pair is
 // resolved with the same vocabulary as `export` (resolveOperatorUser).

@@ -122,7 +122,9 @@ func TestBuildVisitSummaryLutealLineNamesEachSource(t *testing.T) {
 }
 
 func TestBuildVisitSummaryRangeLabelNamesEachBoundShape(t *testing.T) {
-	messages := map[string]string{}
+	// Unlike the pattern keys, the unbounded label is a plain catalogue
+	// string with no fallback, so an untranslated catalogue renders the key.
+	messages := map[string]string{"visit.range_all": "Whole recorded history"}
 	day := func(offset int) time.Time { return time.Date(2026, time.March, 1+offset, 0, 0, 0, 0, time.UTC) }
 
 	both := services.VisitSummary{From: day(0), HasFrom: true, To: day(10), HasTo: true}

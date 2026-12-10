@@ -99,7 +99,7 @@ func buildCycleHistoryFromLogs(user *models.User, logs []models.DailyLog, stats 
 		}
 
 		entry := CycleHistoryEntry{
-			Start:  start,
+			Start:        start,
 			End:          CalendarDay(cycles[index].End, location),
 			Length:       length,
 			PeriodLength: cycles[index].PeriodLength,

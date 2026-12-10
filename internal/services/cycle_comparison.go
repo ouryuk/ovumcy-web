@@ -39,10 +39,10 @@ type CycleHistoryRowViewData struct {
 	// Key is the ISO calendar-day key of Start — the radio value the owner's
 	// pick sends back and the attribute the tests address a row by. Start,
 	// Length and PeriodLength are the entry's own figures.
-	Key           string
-	Start         time.Time
-	Length        int
-	PeriodLength  int
+	Key          string
+	Start        time.Time
+	Length       int
+	PeriodLength int
 	// OvulationCycleDay is the 1-based cycle day OvulationDate falls on; zero
 	// when the row carries no ovulation.
 	OvulationCycleDay int
@@ -51,8 +51,6 @@ type CycleHistoryRowViewData struct {
 	OvulationLabelKey string
 	ShiftConfirmed    bool
 	FirstHighDay      int
-	SelectedAsFirst   bool
-	SelectedAsSecond  bool
 }
 
 // HasOvulation reports whether the row shows an ovulation day at all.
@@ -68,8 +66,8 @@ func (row CycleHistoryRowViewData) HasShift() bool {
 // CycleComparisonSymptomViewData is one symptom's logged-day count in each of
 // the two compared cycles, with the signed difference between them.
 type CycleComparisonSymptomViewData struct {
-	Name       string
-	Icon       string
+	Name        string
+	Icon        string
 	FirstCount  int
 	SecondCount int
 	DiffLabel   string
@@ -94,7 +92,7 @@ type CycleComparisonViewData struct {
 // owner whose predictions are suppressed sees the recorded shift but not the
 // length-based ovulation estimate: a model estimate about a cycle is a
 // projection, and a confirmed day stays because it was measured.
-func buildCycleHistoryRows(entries []CycleHistoryEntry, suppressEstimates bool, selection CycleComparisonSelection) []CycleHistoryRowViewData {
+func buildCycleHistoryRows(entries []CycleHistoryEntry, suppressEstimates bool) []CycleHistoryRowViewData {
 	rows := make([]CycleHistoryRowViewData, 0, len(entries))
 	for _, entry := range entries {
 		row := CycleHistoryRowViewData{
@@ -113,8 +111,6 @@ func buildCycleHistoryRows(entries []CycleHistoryEntry, suppressEstimates bool, 
 				row.OvulationLabelKey = CycleHistoryOvulationEstimatedKey
 			}
 		}
-		row.SelectedAsFirst = selection.First != "" && selection.First == row.Key
-		row.SelectedAsSecond = selection.Second != "" && selection.Second == row.Key
 		rows = append(rows, row)
 	}
 	return rows

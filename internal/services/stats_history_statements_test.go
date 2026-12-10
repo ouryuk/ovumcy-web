@@ -513,6 +513,245 @@ func TestStatsPageBBTShiftTimingStatementSurvivesSuppressedPredictions(t *testin
 	}
 }
 
+// lutealRow is a completed-cycle row whose temperatures confirmed a shift on
+// the given cycle day: the inferred ovulation is the day before the first
+// elevated reading, so the luteal phase runs from there to the next start.
+func lutealRow(start time.Time, cycleLength int, firstHighDay int) CycleHistoryEntry {
+	return CycleHistoryEntry{
+		Start:              start,
+		Length:             cycleLength,
+		OvulationDate:      start.AddDate(0, 0, firstHighDay-2),
+		OvulationConfirmed: true,
+		ShiftConfirmed:     true,
+		FirstHighDay:       firstHighDay,
+	}
+}
+
+// TestBuildLutealLengthStatementReportsTheMedianLutealLength is the unit half
+// of the luteal-length family: the length is measured from the inferred
+// ovulation day to the next cycle start, only cycles whose temperatures dated
+// the ovulation count, and what the family reports is the median length in a
+// steady window or the shortest-to-longest spread outside one.
+func TestBuildLutealLengthStatementReportsTheMedianLutealLength(t *testing.T) {
+	visibility := TrackingVisibility{ShowBBTField: true}
+	start := mustParseStatsServiceDay(t, "2026-01-01")
+
+	cases := []struct {
+		name       string
+		rows       []CycleHistoryEntry
+		wantOK     bool
+		wantKey    string
+		wantDir    string
+		wantMedian int
+		wantCount  int
+		wantTotal  int
+		wantMin    int
+		wantMax    int
+	}{
+		{
+			name: "too little history says nothing",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+			},
+			wantOK: false,
+		},
+		{
+			name: "the same luteal phase every cycle reads as steady",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 15),
+				lutealRow(start, 29, 16),
+				lutealRow(start, 27, 14),
+				lutealRow(start, 28, 15),
+			},
+			wantOK:     true,
+			wantKey:    "stats.statement_luteal_length_steady",
+			wantDir:    StatsStatementDirectionSteady,
+			wantMedian: 14,
+			wantCount:  4,
+			wantTotal:  4,
+			wantMin:    14,
+			wantMax:    14,
+		},
+		{
+			name: "a steady window names the median in most of the cycles",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 16),
+				lutealRow(start, 28, 14),
+			},
+			wantOK:     true,
+			wantKey:    "stats.statement_luteal_length_steady",
+			wantDir:    StatsStatementDirectionSteady,
+			wantMedian: 14,
+			wantCount:  3,
+			wantTotal:  5,
+			wantMin:    13,
+			wantMax:    15,
+		},
+		{
+			name: "a two-day spread still reads as steady",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 13),
+				lutealRow(start, 28, 14),
+				lutealRow(start, 28, 15),
+			},
+			wantOK:     true,
+			wantKey:    "stats.statement_luteal_length_steady",
+			wantDir:    StatsStatementDirectionSteady,
+			wantMedian: 15,
+			wantCount:  1,
+			wantTotal:  3,
+			wantMin:    14,
+			wantMax:    16,
+		},
+		{
+			name: "a wider spread reads as variable",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 19),
+				lutealRow(start, 28, 13),
+				lutealRow(start, 28, 17),
+			},
+			wantOK:     true,
+			wantKey:    "stats.statement_luteal_length_variable",
+			wantDir:    StatsStatementDirectionVariable,
+			wantMedian: 12,
+			wantCount:  1,
+			wantTotal:  3,
+			wantMin:    10,
+			wantMax:    16,
+		},
+		{
+			name: "cycles whose ovulation was only estimated are ignored",
+			rows: []CycleHistoryEntry{
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+				lutealRow(start, 28, 15),
+				{Start: start, Length: 40, OvulationDate: start.AddDate(0, 0, 26), OvulationEstimated: true},
+				{Start: start, Length: 22},
+			},
+			wantOK:     true,
+			wantKey:    "stats.statement_luteal_length_steady",
+			wantDir:    StatsStatementDirectionSteady,
+			wantMedian: 14,
+			wantCount:  4,
+			wantTotal:  4,
+			wantMin:    14,
+			wantMax:    14,
+		},
+		{
+			name: "only estimated ovulations is no statement",
+			rows: []CycleHistoryEntry{
+				{Start: start, Length: 28, OvulationDate: start.AddDate(0, 0, 13), OvulationEstimated: true},
+				{Start: start, Length: 28, OvulationDate: start.AddDate(0, 0, 13), OvulationEstimated: true},
+				{Start: start, Length: 28, OvulationDate: start.AddDate(0, 0, 13), OvulationEstimated: true},
+			},
+			wantOK: false,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			statement, ok := buildLutealLengthStatement(testCase.rows, visibility)
+			if ok != testCase.wantOK {
+				t.Fatalf("buildLutealLengthStatement ok = %v, want %v", ok, testCase.wantOK)
+			}
+			if !ok {
+				return
+			}
+			if statement.Kind != StatsStatementKindLutealLength {
+				t.Errorf("expected kind %q, got %q", StatsStatementKindLutealLength, statement.Kind)
+			}
+			if statement.Key != testCase.wantKey {
+				t.Errorf("expected key %q, got %q", testCase.wantKey, statement.Key)
+			}
+			if statement.Direction != testCase.wantDir {
+				t.Errorf("expected direction %q, got %q", testCase.wantDir, statement.Direction)
+			}
+			if statement.Median != testCase.wantMedian {
+				t.Errorf("expected median %d, got %d", testCase.wantMedian, statement.Median)
+			}
+			if statement.Count != testCase.wantCount {
+				t.Errorf("expected count %d, got %d", testCase.wantCount, statement.Count)
+			}
+			if statement.Total != testCase.wantTotal {
+				t.Errorf("expected total %d, got %d", testCase.wantTotal, statement.Total)
+			}
+			if statement.BandMin != testCase.wantMin || statement.BandMax != testCase.wantMax {
+				t.Errorf("expected band %d to %d, got %d to %d", testCase.wantMin, testCase.wantMax, statement.BandMin, statement.BandMax)
+			}
+		})
+	}
+}
+
+// TestBuildLutealLengthStatementGatesOnVisibility pins the other gate: the
+// sentence is about the owner's recorded temperatures, so a hidden
+// temperature field is no statement, however many cycles measured.
+func TestBuildLutealLengthStatementGatesOnVisibility(t *testing.T) {
+	start := mustParseStatsServiceDay(t, "2026-01-01")
+	rows := []CycleHistoryEntry{
+		lutealRow(start, 28, 15),
+		lutealRow(start, 28, 15),
+		lutealRow(start, 28, 15),
+	}
+	if _, ok := buildLutealLengthStatement(rows, TrackingVisibility{ShowBBTField: false}); ok {
+		t.Fatal("expected no luteal-length statement when the temperature field is hidden")
+	}
+	if _, ok := buildLutealLengthStatement(rows, TrackingVisibility{ShowBBTField: true}); !ok {
+		t.Fatal("expected a luteal-length statement with three measured cycles")
+	}
+}
+
+// TestStatsPageLutealLengthStatementSurvivesSuppressedPredictions is the
+// display half of the luteal-length family's claim: like the shift-timing
+// sentence it is built from recorded temperatures, so unpredictable mode
+// leaves it standing. The shared fixture confirms the shift on cycle day 14,
+// 15, 16 and 16 of 28-day cycles, so the inferred ovulation lands on day 13,
+// 14, 15 and 15 and the luteal phase ran 15, 14, 13 and 13 days — a two-day
+// spread, steady, with 13 the lower median in two of the four cycles.
+func TestStatsPageLutealLengthStatementSurvivesSuppressedPredictions(t *testing.T) {
+	now := time.Now().UTC()
+	today := CalendarDay(now, time.UTC)
+	logs := buildShiftTimingStatementLogs(today)
+
+	service := NewStatsService(
+		&stubStatsDayReader{logsForRange: logs, logsForAll: logs},
+		&stubStatsSymptomReader{symptoms: []models.SymptomType{{ID: 1, Name: "Headache", Icon: "H"}}},
+	)
+	lastPeriodStart := today.AddDate(0, 0, -112)
+	user := &models.User{
+		ID:                 7,
+		Role:               models.RoleOwner,
+		CycleLength:        28,
+		PeriodLength:       5,
+		LastPeriodStart:    &lastPeriodStart,
+		UnpredictableCycle: true,
+		TrackBBT:           true,
+	}
+
+	viewData, err := service.BuildStatsPageViewData(context.Background(), user, "en", "Cycle %d", now, time.UTC, 12)
+	if err != nil {
+		t.Fatalf("build stats page view data: %v", err)
+	}
+
+	statement, found := findStatsStatement(viewData.Statements, StatsStatementKindLutealLength)
+	if !found {
+		t.Fatal("expected the luteal-length statement to survive suppressed predictions")
+	}
+	if statement.Key != "stats.statement_luteal_length_steady" {
+		t.Errorf("expected the steady key, got %q", statement.Key)
+	}
+	if statement.Median != 13 || statement.Count != 2 || statement.Total != 4 {
+		t.Errorf("expected 13 days in 2 of 4 cycles, got %d in %d of %d", statement.Median, statement.Count, statement.Total)
+	}
+	if statement.BandMin != 13 || statement.BandMax != 15 {
+		t.Errorf("expected the band 13 to 15, got %d to %d", statement.BandMin, statement.BandMax)
+	}
+}
+
 // findStatsStatement returns the first statement of the given kind.
 func findStatsStatement(statements []StatsStatement, kind string) (StatsStatement, bool) {
 	for _, statement := range statements {

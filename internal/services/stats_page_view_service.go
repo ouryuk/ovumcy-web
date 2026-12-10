@@ -31,6 +31,9 @@ type StatsSymptomCountViewData struct {
 }
 
 type StatsPageViewData struct {
+	// CycleHistory is the completed-cycle list GET /api/v1/stats/cycles
+	// publishes, derived from the same logs as every aggregate beside it.
+	CycleHistory                      []CycleHistoryEntry
 	Stats                             CycleStats
 	ChartData                         StatsChartViewData
 	ChartBaseline                     int
@@ -83,12 +86,8 @@ type StatsPageViewData struct {
 	PredictionDisabled    bool
 	IsIrregularMode       bool
 	IsOwner               bool
-	// CycleHistory is the owner's completed cycles as the history table prints
-	// them, oldest first; nil for a non-owner. CycleComparison is the
-	// side-by-side card for the two rows the owner picked, nil when fewer than
-	// two distinct rows were picked. Both read the same CycleHistoryEntry rows
-	// the GET /api/v1/stats/cycles endpoint serves.
-	CycleHistory    []CycleHistoryRowViewData
+	// CycleComparison is the side-by-side card for the two history rows the
+	// owner picked, nil unless two distinct rows were picked.
 	CycleComparison *CycleComparisonViewData
 }
 
@@ -179,16 +178,17 @@ func (service *StatsService) buildStatsPageViewData(ctx context.Context, user *m
 	today := DateAtLocation(now, location)
 	confirmedStats, _ := ResolveConfirmedCycleStats(user, baseData.logs, baseData.stats, today, location)
 	publishedStats, _ := PublishedStats(user, confirmedStats, baseData.logs, today, location)
-	// The history table and the comparison card read the rows the shift-timing
-	// statement already read: one list of completed cycles per page, so the
-	// sentence, the table and the card cannot disagree about a cycle.
-	cycleHistoryRows := buildCycleHistoryRows(ownerInsights.cycleHistory, predictionDisabled, selection)
+	// The comparison card reads the rows the history table and the statements
+	// read: one list of completed cycles per page, so they cannot disagree
+	// about a cycle.
+	cycleHistoryRows := buildCycleHistoryRows(ownerInsights.cycleHistory, predictionDisabled)
 	var cycleComparison *CycleComparisonViewData
 	if comparison, ok := buildCycleComparison(cycleHistoryRows, baseData.logs, ownerInsights.symptomByID, location, selection); ok {
 		cycleComparison = &comparison
 	}
 
 	return StatsPageViewData{
+		CycleHistory:                        ownerInsights.cycleHistory,
 		Stats:                               publishedStats,
 		ChartData:                           baseData.chartData,
 		ChartBaseline:                       baseData.chartBaseline,
@@ -233,7 +233,6 @@ func (service *StatsService) buildStatsPageViewData(ctx context.Context, user *m
 		PredictionDisabled:                  predictionDisabled,
 		IsIrregularMode:                     isIrregularMode,
 		IsOwner:                             isOwner,
-		CycleHistory:                        cycleHistoryRows,
 		CycleComparison:                     cycleComparison,
 	}, nil
 }
@@ -310,6 +309,16 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 		insights.statements = append(insights.statements, statement)
 	}
 	insights.cycleHistory = cycleHistory
+	// The luteal-length statement reads the same rows again, from the other
+	// end: the inferred ovulation day to the next cycle start. Same rows, same
+	// visibility gate, so it sits beside the shift-timing sentence and says
+	// nothing when that one has nothing to measure.
+	if statement, ok := buildLutealLengthStatement(
+		cycleHistory,
+		TrackingVisibilityForUser(user),
+	); ok {
+		insights.statements = append(insights.statements, statement)
+	}
 	if service.symptoms == nil {
 		return insights, nil
 	}

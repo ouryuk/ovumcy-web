@@ -68,14 +68,14 @@ func cycleComparisonLogs(t *testing.T, ownerID uint) []models.DailyLog {
 	return logs
 }
 
-func cycleComparisonRows(t *testing.T, service *StatsService, user *models.User, now time.Time, selection CycleComparisonSelection) []CycleHistoryRowViewData {
+func cycleComparisonRows(t *testing.T, service *StatsService, user *models.User, now time.Time) []CycleHistoryRowViewData {
 	t.Helper()
 
 	entries, err := service.BuildCycleHistory(context.Background(), user, now, time.UTC)
 	if err != nil {
 		t.Fatalf("BuildCycleHistory() unexpected error: %v", err)
 	}
-	return buildCycleHistoryRows(entries, false, selection)
+	return buildCycleHistoryRows(entries, false)
 }
 
 // TestBuildCycleComparisonReadsEveryFigureOffTheHistoryRows pins the card to
@@ -94,18 +94,9 @@ func TestBuildCycleComparisonReadsEveryFigureOffTheHistoryRows(t *testing.T) {
 	now := mustParseStatsServiceDay(t, "2026-04-01")
 
 	selection := CycleComparisonSelection{First: "2026-01-01", Second: "2026-01-29"}
-	rows := cycleComparisonRows(t, service, cycleHistoryOwner(ownerID, true), now, selection)
+	rows := cycleComparisonRows(t, service, cycleHistoryOwner(ownerID, true), now)
 	if len(rows) != 3 {
 		t.Fatalf("expected three history rows, got %d", len(rows))
-	}
-	if !rows[0].SelectedAsFirst || rows[0].SelectedAsSecond {
-		t.Fatalf("expected the first row picked as first only, got %+v", rows[0])
-	}
-	if rows[1].SelectedAsFirst || !rows[1].SelectedAsSecond {
-		t.Fatalf("expected the second row picked as second only, got %+v", rows[1])
-	}
-	if rows[2].SelectedAsFirst || rows[2].SelectedAsSecond {
-		t.Fatalf("expected the third row unpicked, got %+v", rows[2])
 	}
 	if rows[0].PeriodLength != 5 || rows[1].PeriodLength != 3 {
 		t.Fatalf("period lengths = %d / %d, want 5 / 3", rows[0].PeriodLength, rows[1].PeriodLength)
@@ -162,16 +153,10 @@ func TestBuildCycleComparisonNeedsTwoDistinctKnownPicks(t *testing.T) {
 	now := mustParseStatsServiceDay(t, "2026-04-01")
 	owner := cycleHistoryOwner(ownerID, true)
 
-	rows := cycleComparisonRows(t, service, owner, now, CycleComparisonSelection{})
+	rows := cycleComparisonRows(t, service, owner, now)
 	if len(rows) != 3 {
 		t.Fatalf("expected three history rows, got %d", len(rows))
 	}
-	for _, row := range rows {
-		if row.SelectedAsFirst || row.SelectedAsSecond {
-			t.Fatalf("an empty pick selected row %s", row.Key)
-		}
-	}
-
 	for _, selection := range []CycleComparisonSelection{
 		{First: "2026-01-01"},
 		{Second: "2026-01-29"},
@@ -185,13 +170,6 @@ func TestBuildCycleComparisonNeedsTwoDistinctKnownPicks(t *testing.T) {
 	}
 	if _, ok := buildCycleComparison(nil, logs, nil, time.UTC, CycleComparisonSelection{First: "2026-01-01", Second: "2026-01-29"}); ok {
 		t.Error("expected no comparison without any history rows")
-	}
-
-	// An unknown first key still highlights the row the second key named, so
-	// the owner sees which half of the pick the page understood.
-	marked := buildCycleHistoryRows([]CycleHistoryEntry{{Start: mustParseStatsServiceDay(t, "2026-01-01")}}, false, CycleComparisonSelection{First: "1999-01-01", Second: "2026-01-01"})
-	if !marked[0].SelectedAsSecond || marked[0].SelectedAsFirst {
-		t.Fatalf("expected the matched second pick to mark its row, got %+v", marked[0])
 	}
 }
 
@@ -208,7 +186,7 @@ func TestBuildCycleRowsWithholdTheEstimatedOvulationUnderSuppression(t *testing.
 	if err != nil {
 		t.Fatalf("BuildCycleHistory() unexpected error: %v", err)
 	}
-	rows := buildCycleHistoryRows(entries, true, CycleComparisonSelection{})
+	rows := buildCycleHistoryRows(entries, true)
 	if !rows[0].HasOvulation() || rows[0].OvulationLabelKey != CycleHistoryOvulationConfirmedKey {
 		t.Fatalf("the confirmed ovulation is recorded history and must stay, got %+v", rows[0])
 	}
@@ -243,7 +221,7 @@ func TestStatsPageComparisonReadsTheSameRowsAsTheHistoryAPI(t *testing.T) {
 		t.Fatalf("page lists %d cycles, the API serves %d", len(plain.CycleHistory), len(entries))
 	}
 	for index, row := range plain.CycleHistory {
-		if row.Key != CalendarDayKey(entries[index].Start) || row.Length != entries[index].Length || row.PeriodLength != entries[index].PeriodLength {
+		if !row.Start.Equal(entries[index].Start) || row.Length != entries[index].Length || row.PeriodLength != entries[index].PeriodLength {
 			t.Fatalf("page row %d = %+v, API entry = %+v", index, row, entries[index])
 		}
 	}
@@ -259,11 +237,8 @@ func TestStatsPageComparisonReadsTheSameRowsAsTheHistoryAPI(t *testing.T) {
 	if picked.CycleComparison == nil {
 		t.Fatal("expected the picked page to carry the comparison card")
 	}
-	if len(picked.CycleHistory) != len(entries) || picked.CycleHistory[2].SelectedAsFirst || picked.CycleHistory[2].SelectedAsSecond {
+	if len(picked.CycleHistory) != len(entries) {
 		t.Fatalf("the picks must not change which cycles the page lists: %+v", picked.CycleHistory)
-	}
-	if !picked.CycleHistory[0].SelectedAsFirst || !picked.CycleHistory[1].SelectedAsSecond {
-		t.Fatalf("expected both picked rows marked, got %+v", picked.CycleHistory)
 	}
 	if got := picked.CycleComparison; got.PeriodDiffLabel != "-2" || len(got.Symptoms) != 2 {
 		t.Fatalf("comparison card = %+v", got)

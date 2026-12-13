@@ -497,8 +497,9 @@ jobs:
             go version -m "$bin/$tool" | awk '$1=="dep" && $2=="golang.org/x/tools" {print $3}' | grep -Fx "$ANALYSIS_XTOOLS_VERSION"
           done
 
-      # Not a plain `go install`: Go 1.27.4 writes export data the analyzers'
-      # own x/tools cannot read (staticcheck v0.8.1 fails on every package with
+      # Not a plain `go install`: the Go 1.27 toolchain writes export data the
+      # analyzers' own x/tools cannot read (staticcheck v0.8.1 fails on every
+      # package with
       # "export data version 5 is greater than maximum supported version 4").
       - name: Install staticcheck
         if: steps.go-tools.outputs.cache-hit != 'true'

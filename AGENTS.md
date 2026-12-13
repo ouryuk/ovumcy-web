@@ -2,7 +2,7 @@
 
 Keep project instructions in `AGENTS.md` only. Never create `CLAUDE.md`, `GEMINI.md`, or separate agent-specific rules.
 
-Self-hosted cycle-tracking web app: Go 1.27.4 backend (Fiber v3, GORM with Postgres via pgx / SQLite via glebarez) + server-rendered templates and vanilla-JS frontend bundle (no framework; bundled by `scripts/build-js.mjs` / `build-css.mjs`). Auth: OIDC (`go-oidc`) + TOTP (`pquerna/otp`), JWT. Tests: Go stdlib + `pgregory.net/rapid` (property-based), Playwright for e2e.
+Self-hosted cycle-tracking web app: Go 1.27.5 backend (Fiber v3, GORM with Postgres via pgx / SQLite via glebarez) + server-rendered templates and vanilla-JS frontend bundle (no framework; bundled by `scripts/build-js.mjs` / `build-css.mjs`). Auth: OIDC (`go-oidc`) + TOTP (`pquerna/otp`), JWT. Tests: Go stdlib + `pgregory.net/rapid` (property-based), Playwright for e2e.
 
 ## Pinned Invariants
 - **Verify Go (local):** never run the full `go test ./...` locally — the whole-suite binary saturates a core + ~3 GB on the 4-core homelab host (2026-11-19); the full suite runs on GitHub Actions (`ci.yml`). Locally run, via `./scripts/agent-run.sh`:

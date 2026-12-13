@@ -156,7 +156,7 @@ func TestScheduledPassJournalsActionableOwnersProperty(t *testing.T) {
 		count := rapid.IntRange(0, 12).Draw(t, "owners")
 		runner := &observedRunner{}
 		var want []string
-		for i := 0; i < count; i++ {
+		for range count {
 			outcome := services.PreflightOutcome{
 				OwnerID:    rapid.UintRange(1, 6).Draw(t, "ownerID"),
 				Host:       secretMaterial(t, "host"),

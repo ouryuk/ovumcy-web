@@ -319,6 +319,25 @@ Notes:
 - It reuses the exact same delivery path, idempotency watermark, and security
   hardening as the `ovumcy notify` CLI (below) — running both is unnecessary
   but not harmful.
+- Each pass also writes the [`--preflight`](#diagnosing-one-silent-owner---preflight)
+  verdict to the server's log, so "why is this owner silent?" is answered
+  without a shell. It reuses the CLI preflight's recorder and reason keys: for
+  every owner whose reason is something you can act on, the pass writes exactly
+  one line, e.g.
+
+  ```text
+  reminder scheduler: notify preflight owner_id=3 reason=endpoint_unreadable actionable=true
+  ```
+
+  Owners that need nothing (`ok`, `not_due`, `already_sent`,
+  `predictions_suppressed`, `claim_lost`) write nothing, so a healthy
+  deployment stays silent. Because this is the pass that really delivers, it
+  can also report `delivery_failed` with its `detail`
+  (`delivery_failed:transport_error`, …). The line carries the owner id, the
+  reason key and the flag — **not** the destination host, unlike the CLI
+  table: the journal is written unasked on every pass, and the owner id plus
+  the reason already name the fix. Run `ovumcy notify --preflight` when you
+  also need the host or the due count.
 
 #### Configuring webhook settings from the CLI
 

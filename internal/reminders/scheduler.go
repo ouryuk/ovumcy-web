@@ -304,7 +304,7 @@ func (s *Scheduler) runPassRecovered(ctx context.Context, now time.Time) (comple
 		}
 	}()
 
-	_, err = s.runner.RunOnce(ctx, now, s.config.Location, false)
+	err = s.runObservedPass(ctx, now)
 	return true, err
 }
 

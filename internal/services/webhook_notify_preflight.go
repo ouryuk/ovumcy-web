@@ -328,3 +328,31 @@ func preflightPendingReason(watermarkSuppressed int) string {
 func ownerKindsEnabled(record models.WebhookNotifyRecord) bool {
 	return record.WebhookNotifyPeriod || record.WebhookNotifyOvulation
 }
+
+// PreflightOutcomeSink receives one outcome per owner a pass examined, in the
+// listing's deterministic owner-id order, after the walk has finished (or
+// panicked — what was decided so far is still delivered).
+type PreflightOutcomeSink func(outcome PreflightOutcome)
+
+// RunOnceObserved is a REAL delivery pass — identical to RunOnce(…, false):
+// same requests, claims, watermark writes, log lines and counters — with the
+// preflight recorder attached, so the caller receives the verdict the pass
+// reached for every owner. It exists for the built-in scheduler, which has no
+// CLI: attaching the recorder to the pass that actually delivers is what puts
+// "why is this owner silent" in the journal without a second walk.
+//
+// Unlike NotifyPreflight this can end on delivery_failed and claim_lost, since
+// it delivers. The sink is called on the caller's goroutine, synchronously,
+// before RunOnceObserved returns; an outcome carries the destination HOST at
+// most, and what a caller does with it is that caller's log discipline.
+func (service *WebhookNotifyService) RunOnceObserved(ctx context.Context, now time.Time, location *time.Location, sink PreflightOutcomeSink) (NotifyReport, error) {
+	recorder := &preflightRecorder{}
+	// Flush on every exit, a panic included: the scheduler recovers a pass panic,
+	// and the owners decided before it are exactly the ones worth a line.
+	defer func() {
+		for _, outcome := range recorder.outcomes {
+			sink(outcome)
+		}
+	}()
+	return service.run(ctx, now, location, false, recorder)
+}

@@ -59,6 +59,7 @@ func snapshotEveryTableColumns(database *gorm.DB) ([]tableColumnsBefore, error) 
 	}
 	return snapshot, nil
 }
+
 // requireNoTableSilentlyNarrowed fails the migration — and, being inside its
 // transaction, rolls back every statement it ran — when a table lost a column,
 // or the table itself, without the migration having said so.
@@ -117,6 +118,7 @@ func requireNoTableSilentlyNarrowed(database *gorm.DB, migration embeddedMigrati
 
 	return nil
 }
+
 // tablesRemovedOnPurpose returns the tables a migration declares it means to
 // remove for good.
 //
@@ -138,6 +140,7 @@ func tablesRemovedOnPurpose(migration embeddedMigration) map[string]struct{} {
 	}
 	return removed
 }
+
 // columnsAccountedForByName returns table -> the column names whose
 // disappearance this migration explains in its own SQL. There are two visible
 // forms of that intent and both engines support both:
@@ -178,6 +181,7 @@ func columnsAccountedForByName(statements []string) map[string]map[string]struct
 	}
 	return accountedFor
 }
+
 // withoutAccountedForColumns removes from missing the column names whose
 // disappearance the migration itself explained.
 func withoutAccountedForColumns(missing []string, accountedFor map[string]struct{}) []string {
@@ -194,6 +198,7 @@ func withoutAccountedForColumns(missing []string, accountedFor map[string]struct
 	}
 	return kept
 }
+
 // tablesDroppedByMigration returns, in file order and without repeats, the
 // tables a migration removes with DROP TABLE.
 func tablesDroppedByMigration(migration embeddedMigration) []string {
@@ -212,6 +217,7 @@ func tablesDroppedByMigration(migration embeddedMigration) []string {
 	}
 	return dropped
 }
+
 // parseDropTableStatement reports whether a statement chunk is a
 // `DROP TABLE ...`, returning the table it removes. Like the ADD COLUMN
 // detection it reads past the prose header splitSQLStatements leaves attached
@@ -224,6 +230,7 @@ func parseDropTableStatement(statement string) (tableName string, isDropTable bo
 	}
 	return normalizeSQLIdentifier(matches[1]), true
 }
+
 // tableColumnNames reads one table's column names, lowercased, through the same
 // migrator the runner already uses for the ADD COLUMN skip, so one reader
 // serves both engines.
@@ -239,6 +246,7 @@ func tableColumnNames(database *gorm.DB, tableName string) ([]string, error) {
 	}
 	return names, nil
 }
+
 // missingColumnNames returns the entries of before that are absent from after,
 // in their original order.
 func missingColumnNames(before []string, after []string) []string {

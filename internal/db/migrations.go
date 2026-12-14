@@ -20,11 +20,13 @@ import (
 // recognized: an unrecognized prefix simply leaves the statement unmatched, and
 // an unmatched statement is executed exactly as before.
 const sqlLineCommentPrefix = "--"
+
 // removedTableMarker is how a migration declares that a table it drops is meant
 // to stay gone, rather than being the middle of a table rebuild. It is quoted
 // into the refusal below, so an operator who hits the check reads the exact
 // line the migration is missing.
 const removedTableMarker = "ovumcy:removes-table"
+
 var migrationFilePattern = regexp.MustCompile(`^(\d+)_.*\.sql$`)
 var addColumnStatementPattern = regexp.MustCompile(`(?i)^ALTER\s+TABLE\s+([^\s]+)\s+ADD\s+COLUMN\s+([^\s]+)\b`)
 var dropTableStatementPattern = regexp.MustCompile(`(?i)^DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([^\s;]+)`)
@@ -32,16 +34,19 @@ var dropColumnStatementPattern = regexp.MustCompile(`(?i)^ALTER\s+TABLE\s+([^\s]
 var renameColumnStatementPattern = regexp.MustCompile(`(?i)^ALTER\s+TABLE\s+([^\s]+)\s+RENAME\s+(?:COLUMN\s+)?([^\s;]+)\s+TO\s+([^\s;]+)`)
 var removedTableMarkerPattern = regexp.MustCompile(`(?im)^[ \t]*--[ \t]*` + regexp.QuoteMeta(removedTableMarker) + `[ \t]+([^\s;]+)[ \t]*$`)
 var createUniqueIndexStatementPattern = regexp.MustCompile(`(?i)^CREATE\s+UNIQUE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?(\S+)\s+ON\s+([^\s(]+)\s*\(`)
+
 // duplicateGroupReportLimit caps how many conflicting groups a refusal spells
 // out. An operator needs enough to see the shape of the problem and to start
 // fixing it, not a dump of the table.
 const duplicateGroupReportLimit = 5
+
 type embeddedMigration struct {
 	Version string
 	Order   int
 	Name    string
 	SQL     string
 }
+
 func applyEmbeddedMigrations(database *gorm.DB, driver Driver) error {
 	if err := ensureSchemaMigrationsTable(database); err != nil {
 		return err
@@ -77,6 +82,7 @@ func applyEmbeddedMigrations(database *gorm.DB, driver Driver) error {
 
 	return nil
 }
+
 // requireCurrentSchema is applyEmbeddedMigrations without the writes: it
 // accepts only a database that has nothing left to apply and nothing newer.
 func requireCurrentSchema(database *gorm.DB, driver Driver) error {
@@ -98,6 +104,7 @@ func requireCurrentSchema(database *gorm.DB, driver Driver) error {
 	}
 	return nil
 }
+
 func ensureSchemaMigrationsTable(database *gorm.DB) error {
 	const createTableSQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -110,6 +117,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 	}
 	return nil
 }
+
 func loadEmbeddedMigrations(driver Driver) ([]embeddedMigration, error) {
 	migrationDir := migrationDirForDriver(driver)
 
@@ -164,6 +172,7 @@ func loadEmbeddedMigrations(driver Driver) ([]embeddedMigration, error) {
 
 	return migrations, nil
 }
+
 func migrationDirForDriver(driver Driver) string {
 	switch driver {
 	case DriverPostgres:
@@ -172,9 +181,11 @@ func migrationDirForDriver(driver Driver) string {
 		return "."
 	}
 }
+
 type appliedMigrationVersion struct {
 	Version string `gorm:"column:version"`
 }
+
 func loadAppliedMigrationVersions(database *gorm.DB) (map[string]struct{}, error) {
 	rows := make([]appliedMigrationVersion, 0)
 	if err := database.Raw(`SELECT version FROM schema_migrations`).Scan(&rows).Error; err != nil {
@@ -187,6 +198,7 @@ func loadAppliedMigrationVersions(database *gorm.DB) (map[string]struct{}, error
 	}
 	return versions, nil
 }
+
 func applyMigration(database *gorm.DB, migration embeddedMigration) error {
 	return database.Transaction(func(tx *gorm.DB) error {
 		statements := splitSQLStatements(migration.SQL)
@@ -232,11 +244,13 @@ func applyMigration(database *gorm.DB, migration embeddedMigration) error {
 		return nil
 	})
 }
+
 // tableColumnsBefore is one table as it stood before a migration ran.
 type tableColumnsBefore struct {
 	Table   string
 	Columns []string
 }
+
 // refuseTableDropReplayOnANewerSchema stops a migration that DROPs a table from
 // running against a database that already records a LATER migration as applied.
 //
@@ -280,6 +294,7 @@ func refuseTableDropReplayOnANewerSchema(migration embeddedMigration, appliedVer
 		migration.Version,
 	)
 }
+
 // refuseASchemaWrittenByANewerBinary stops a start whose database records
 // migrations this binary does not carry — the downgrade case, which until now
 // was silent: an older image booted against a newer schema, applied nothing,
@@ -332,6 +347,7 @@ func refuseASchemaWrittenByANewerBinary(migrations []embeddedMigration, appliedV
 		highestEmbeddedVersion,
 	)
 }
+
 // highestAppliedVersionAfter returns the highest recorded migration version
 // numbered above order. A ledger row whose version is not a number is ignored
 // rather than treated as newer: it cannot be ordered against the file set.
@@ -350,6 +366,7 @@ func highestAppliedVersionAfter(appliedVersions map[string]struct{}, order int) 
 	}
 	return highestVersion, highestVersion != ""
 }
+
 func splitSQLStatements(sqlText string) []string {
 	rawParts := strings.Split(sqlText, ";")
 	statements := make([]string, 0, len(rawParts))
@@ -362,6 +379,7 @@ func splitSQLStatements(sqlText string) []string {
 	}
 	return statements
 }
+
 func shouldSkipStatement(database *gorm.DB, statement string) (bool, error) {
 	tableName, columnName, isAddColumn := parseAddColumnStatement(statement)
 	if !isAddColumn {
@@ -374,6 +392,7 @@ func shouldSkipStatement(database *gorm.DB, statement string) (bool, error) {
 	}
 	return exists, nil
 }
+
 // parseAddColumnStatement reports whether a statement chunk is an
 // `ALTER TABLE ... ADD COLUMN ...`, returning the table and column it targets.
 // It is the single detection used by the already-exists skip that gives SQLite
@@ -387,6 +406,7 @@ func parseAddColumnStatement(statement string) (tableName string, columnName str
 	}
 	return normalizeSQLIdentifier(matches[1]), normalizeSQLIdentifier(matches[2]), true
 }
+
 // stripLeadingSQLComments drops the leading blank and `--` comment lines of a
 // statement chunk and returns the rest verbatim.
 //
@@ -414,9 +434,11 @@ func stripLeadingSQLComments(statement string) string {
 		remainder = remainder[lineEnd+1:]
 	}
 }
+
 func tableColumnExists(database *gorm.DB, tableName string, columnName string) (bool, error) {
 	return database.Migrator().HasColumn(tableName, columnName), nil
 }
+
 func normalizeSQLIdentifier(identifier string) string {
 	normalized := strings.TrimSpace(identifier)
 	normalized = strings.Trim(normalized, "\"`[]")

@@ -17,12 +17,14 @@ type uniqueIndexIntent struct {
 	Recognized  bool
 	KeyExprList string
 }
+
 // duplicateGroup is one conflicting key, rendered as text by the engine, with
 // the number of rows that share it.
 type duplicateGroup struct {
 	ConflictKey string `gorm:"column:conflict_key"`
 	RowCount    int64  `gorm:"column:row_count"`
 }
+
 // refuseUniqueIndexOverExistingDuplicates stops a migration that adds a UNIQUE
 // index to a table that already holds rows the index cannot cover, and names
 // the conflicting groups.
@@ -88,6 +90,7 @@ func refuseUniqueIndexOverExistingDuplicates(database *gorm.DB, migration embedd
 		strings.Join(rendered, "; "),
 	)
 }
+
 // loadDuplicateKeyGroups asks the database which key values already repeat,
 // building the query out of the index's own key expressions so the grouping and
 // the index agree by construction. The key is rendered as text by the engine —
@@ -116,6 +119,7 @@ func loadDuplicateKeyGroups(database *gorm.DB, intent uniqueIndexIntent) ([]dupl
 	}
 	return groups, nil
 }
+
 // parseCreateUniqueIndexStatement reads a statement chunk as a
 // `CREATE UNIQUE INDEX`. Like the ADD COLUMN and DROP TABLE detections it looks
 // past the prose header splitSQLStatements leaves attached to the first chunk
@@ -152,6 +156,7 @@ func parseCreateUniqueIndexStatement(statement string) uniqueIndexIntent {
 		KeyExprList: strings.Join(keyExprs, ", "),
 	}
 }
+
 // matchingCloseParenIndex returns the index of the parenthesis closing the one
 // at openParen, or -1 when it is never closed.
 func matchingCloseParenIndex(text string, openParen int) int {
@@ -169,6 +174,7 @@ func matchingCloseParenIndex(text string, openParen int) int {
 	}
 	return -1
 }
+
 // splitTopLevelCommas splits an index key list on the commas that separate its
 // entries, leaving the commas inside a function call where they are. An empty
 // entry makes the whole list unreadable and returns nothing, so the caller

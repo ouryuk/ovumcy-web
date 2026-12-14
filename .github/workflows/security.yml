@@ -53,9 +53,9 @@ jobs:
 
       - name: Install gosec
         # git SHA for v2.29.0: deb54465fea23d19a77f037e11e6589021f8501d (verified via go list -m -json)
-        # Built against a newer x/tools: Go 1.27.4's export data leaves a
-        # plainly installed gosec v2.29.0 reporting "package has type errors"
-        # for every package it loads.
+        # Built against a newer x/tools: the Go 1.27 toolchain's export data
+        # leaves a plainly installed gosec v2.29.0 reporting "package has type
+        # errors" for every package it loads.
         uses: ./.github/actions/go-install-on-xtools
         with:
           package: github.com/securego/gosec/v2/cmd/gosec

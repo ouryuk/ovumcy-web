@@ -91,7 +91,7 @@ func OpenDatabaseReadOnly(config Config) (*gorm.DB, error) {
 	case DriverSQLite:
 		database, err = openSQLiteReadOnlyConnection(normalized.SQLitePath)
 	case DriverPostgres:
-		database, err = openPostgresConnection(normalized.PostgresURL)
+		database, err = openPostgresConnection(normalized.PostgresURL) // codecov:ignore -- needs a Postgres server; same connection path as openDatabase
 	default: // codecov:ignore -- defensive: Validate refused every other driver
 		return nil, fmt.Errorf("unsupported DB_DRIVER %q", normalized.Driver) // codecov:ignore
 	}

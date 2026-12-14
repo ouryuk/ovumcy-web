@@ -126,3 +126,10 @@ func TestReportCommandsFailWhenOutputFails(t *testing.T) {
 		}
 	}
 }
+
+// A device named as --out is written to, not chmodded or truncated.
+func TestWriteExportFileLeavesDevicesAlone(t *testing.T) {
+	if err := writeExportFile(os.DevNull, []byte("{}")); err != nil {
+		t.Fatalf("writeExportFile(%s): %v", os.DevNull, err)
+	}
+}

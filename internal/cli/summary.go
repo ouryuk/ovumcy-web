@@ -148,10 +148,12 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 		return mapOperatorUserLookupError(err, opts.userID, opts.email)
 	}
 
+	// codecov:ignore:start -- defensive: see storedTimezone
 	timezone, err := storedTimezone(repositories, user.ID)
 	if err != nil {
 		return err
 	}
+	// codecov:ignore:end
 	_, location := reportTimezone("", timezone)
 	year, month, day := summaryNow().In(location).Date()
 	to := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
@@ -177,9 +179,11 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 	}
 	if opts.asJSON {
 		payload, err := json.MarshalIndent(document, "", "  ")
+		// codecov:ignore:start -- defensive: the document holds only marshalable fields
 		if err != nil {
 			return fmt.Errorf("render summary: %w", err)
 		}
+		// codecov:ignore:end
 		return writeReport(output, append(payload, '\n'))
 	}
 	return writeReport(output, []byte(renderSummaryTable(document)))

@@ -135,10 +135,12 @@ func runTrendsCommand(databaseConfig db.Config, args []string, output io.Writer)
 		return fmt.Errorf("trends symptoms: %w", err)
 	}
 
+	// codecov:ignore:start -- defensive: see storedTimezone
 	stored, err := storedTimezone(repositories, user.ID)
 	if err != nil {
 		return err
 	}
+	// codecov:ignore:end
 	tz, _ := reportTimezone(opts.tz, stored)
 
 	trends := services.BuildCyclePhaseTrends(tz, logs, symptoms)

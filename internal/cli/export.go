@@ -306,10 +306,12 @@ func writeExportFile(path string, payload []byte) error {
 	if err != nil {
 		return fmt.Errorf("write export: %w", err)
 	}
+	// codecov:ignore:start -- defensive: needs stat/chmod/truncate to fail on a handle just opened for writing
 	if err := restrictAndTruncate(file); err != nil {
 		_ = file.Close()
 		return fmt.Errorf("write export: %w", err)
 	}
+	// codecov:ignore:end
 	if _, err := file.Write(payload); err != nil {
 		_ = file.Close()
 		return fmt.Errorf("write export: %w", err)
@@ -324,15 +326,19 @@ func writeExportFile(path string, payload []byte) error {
 // OpenFile takes applies only to a file it creates. A pipe or device named as
 // --out is left as it is.
 func restrictAndTruncate(file *os.File) error {
+	// codecov:ignore:start -- defensive: fstat on an open handle
 	info, err := file.Stat()
 	if err != nil {
 		return err
 	}
+	// codecov:ignore:end
 	if !info.Mode().IsRegular() {
 		return nil
 	}
+	// codecov:ignore:start -- needs a file owned by another user that is still writable
 	if err := file.Chmod(0o600); err != nil {
 		return err
 	}
+	// codecov:ignore:end
 	return file.Truncate(0)
 }

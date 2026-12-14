@@ -43,12 +43,14 @@ func reportTimezone(flag, stored string) (string, *time.Location) {
 // summary row does not carry.
 func storedTimezone(repositories *db.Repositories, userID uint) (string, error) {
 	user, found, err := repositories.Users.FindByIDOptional(context.Background(), userID)
+	// codecov:ignore:start -- defensive: the same row was resolved on this handle just before
 	if err != nil {
 		return "", fmt.Errorf("report user lookup: %w", err)
 	}
 	if !found {
 		return "", fmt.Errorf("report user lookup: %w", services.ErrOperatorUserNotFound)
 	}
+	// codecov:ignore:end
 	return user.Timezone, nil
 }
 

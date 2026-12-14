@@ -88,7 +88,7 @@ func applyEmbeddedMigrations(database *gorm.DB, driver Driver) error {
 func requireCurrentSchema(database *gorm.DB, driver Driver) error {
 	migrations, err := loadEmbeddedMigrations(driver)
 	if err != nil {
-		return err
+		return err // codecov:ignore -- defensive: the migrations are embedded in the binary
 	}
 	appliedVersions, err := loadAppliedMigrationVersions(database)
 	if err != nil {

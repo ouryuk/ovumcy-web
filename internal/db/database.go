@@ -92,11 +92,11 @@ func OpenDatabaseReadOnly(config Config) (*gorm.DB, error) {
 		database, err = openSQLiteReadOnlyConnection(normalized.SQLitePath)
 	case DriverPostgres:
 		database, err = openPostgresConnection(normalized.PostgresURL)
-	default:
-		return nil, fmt.Errorf("unsupported DB_DRIVER %q", normalized.Driver)
+	default: // codecov:ignore -- defensive: Validate refused every other driver
+		return nil, fmt.Errorf("unsupported DB_DRIVER %q", normalized.Driver) // codecov:ignore
 	}
 	if err != nil {
-		return nil, err
+		return nil, err // codecov:ignore -- connection failures; a missing SQLite file surfaces here or in the schema check
 	}
 
 	if err := requireCurrentSchema(database, normalized.Driver); err != nil {

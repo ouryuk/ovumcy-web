@@ -291,18 +291,21 @@ func TestClearAllDataClearsTheDeliveryMarkWithBothWatermarks(t *testing.T) {
 // keeping it, or clearing it. Silence is the failure mode: the write lands, the
 // mark stays, and the ledger now describes an endpoint that is gone.
 func TestEveryWebhookURLWriterDecidesTheDeliveryMark(t *testing.T) {
-	const path = "user_repository.go"
 	const urlColumn = `"webhook_url"`
 	const markColumn = `"webhook_last_delivered_at"`
 
-	source, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
 	fileSet := token.NewFileSet()
-	parsed, err := parser.ParseFile(fileSet, path, source, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse %s: %v", path, err)
+	var declarations []ast.Decl
+	for _, path := range userRepositorySources(t) {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		parsed, err := parser.ParseFile(fileSet, path, source, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		declarations = append(declarations, parsed.Decls...)
 	}
 
 	// Only map-literal KEYS count as writes. webhook_url also appears as a plain
@@ -310,7 +313,7 @@ func TestEveryWebhookURLWriterDecidesTheDeliveryMark(t *testing.T) {
 	// counting those would put every reader under a rule about writes.
 	writers := map[string]bool{}
 	decides := map[string]bool{}
-	for _, declaration := range parsed.Decls {
+	for _, declaration := range declarations {
 		function, ok := declaration.(*ast.FuncDecl)
 		if !ok || function.Body == nil {
 			continue

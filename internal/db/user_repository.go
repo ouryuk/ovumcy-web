@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/ovumcy/ovumcy-web/internal/models"
 	"gorm.io/gorm"
@@ -360,4 +361,122 @@ func (repo *UserRepository) UpdateInterfaceLanguage(ctx context.Context, userID 
 		return false, result.Error
 	}
 	return result.RowsAffected == 1, nil
+}
+
+// ClaimTOTPStep atomically claims a TOTP step for the given user. Returns true
+// iff the row was updated, i.e. the persisted totp_last_used_step was strictly
+// less than `step` at the moment of the UPDATE. Replays and concurrent losers
+// observe RowsAffected == 0 and get false.
+func (repo *UserRepository) ClaimTOTPStep(ctx context.Context, userID uint, step int64) (bool, error) {
+	result := repo.database.WithContext(ctx).Model(&models.User{}).
+		Where("id = ? AND totp_last_used_step < ?", userID, step).
+		Update("totp_last_used_step", step)
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected == 1, nil
+}
+
+func (repo *UserRepository) DeleteAccountAndRelatedData(ctx context.Context, userID uint) error {
+	err := repo.database.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.DailyLog{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.SymptomType{}).Error; err != nil {
+			return err
+		}
+		// register_pickup_tokens carries no foreign key, and oidc_identities
+		// relies on ON DELETE CASCADE. Delete both explicitly so account
+		// erasure stays complete (no orphaned auth-linkage rows) and does not
+		// depend on foreign_keys being enforced — GDPR erasure must hold even
+		// if the FK pragma is ever disabled.
+		if err := tx.Where("user_id = ?", userID).Delete(&models.RegisterPickupToken{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.OIDCIdentity{}).Error; err != nil {
+			return err
+		}
+		// oidc_logout_states rows carry the owner's user_id (migration 031), so
+		// erase them explicitly here alongside the other user-scoped tables. The
+		// rows written before 031 had a NULL user_id that this predicate could
+		// never match, leaving an id_token_hint behind for up to the state TTL
+		// after erasure — migration 033 deleted them, so every row in the table is
+		// now attributable and this delete covers all of them.
+		if err := tx.Where("user_id = ?", userID).Delete(&models.OIDCLogoutState{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.User{}, userID).Error
+	})
+	if err != nil {
+		return err
+	}
+	// Best-effort housekeeping after the erasure has committed: purge all
+	// globally expired logout-state rows so the table does not accumulate
+	// stale data. This must NOT run inside the erasure transaction — on
+	// Postgres any errored statement poisons the transaction (SQLSTATE
+	// 25P02), so an "ignored" purge failure would abort the erasure itself.
+	// The error is intentionally dropped here: a purge failure must not turn
+	// a completed erasure into a reported failure.
+	_ = repo.database.WithContext(ctx).Where("expires_at <= ?", time.Now().UTC()).Delete(&models.OIDCLogoutState{}).Error
+	// The erased account's feed left with its row, which is a removal like any
+	// other: a restore that brings the account back brings its subscribe URL
+	// back with it.
+	repo.advanceCalendarFeedFenceBestEffort(ctx)
+	return nil
+}
+
+func (repo *UserRepository) CompleteOnboarding(ctx context.Context, userID uint, startDay time.Time, periodLength int, autoPeriodFill bool) error {
+	if periodLength <= 0 {
+		return errors.New("invalid period length")
+	}
+	endDay := startDay.AddDate(0, 0, periodLength-1)
+	if endDay.Before(startDay) {
+		return errors.New("invalid onboarding range")
+	}
+
+	return repo.database.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if autoPeriodFill {
+			for cursor := startDay; !cursor.After(endDay); cursor = cursor.AddDate(0, 0, 1) {
+				dayStart := cursor
+				dayEnd := dayStart.AddDate(0, 0, 1)
+
+				var entry models.DailyLog
+				result := tx.
+					Where("user_id = ? AND date >= ? AND date < ?", userID, dayStart, dayEnd).
+					Order("date DESC, id DESC").
+					First(&entry)
+				if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+					entry = models.DailyLog{
+						UserID:        userID,
+						Date:          dayStart,
+						IsPeriod:      true,
+						Flow:          models.FlowNone,
+						SexActivity:   models.SexActivityNone,
+						CervicalMucus: models.CervicalMucusNone,
+						PregnancyTest: models.PregnancyTestNone,
+						SymptomIDs:    []uint{},
+					}
+					if err := tx.Create(&entry).Error; err != nil {
+						return err
+					}
+					continue
+				}
+				if result.Error != nil {
+					return result.Error
+				}
+
+				if err := tx.Model(&entry).Updates(map[string]any{
+					"is_period": true,
+					"flow":      models.FlowNone,
+				}).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		return tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]any{
+			"last_period_start":    startDay,
+			"onboarding_completed": true,
+		}).Error
+	})
 }

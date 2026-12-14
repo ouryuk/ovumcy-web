@@ -186,20 +186,6 @@ func (repo *UserRepository) UpdateTOTPSecretCiphertext(ctx context.Context, user
 	return repo.database.WithContext(ctx).Model(&models.User{}).Where("id = ?", userID).Update("totp_secret", encryptedSecret).Error
 }
 
-// ClaimTOTPStep atomically claims a TOTP step for the given user. Returns true
-// iff the row was updated, i.e. the persisted totp_last_used_step was strictly
-// less than `step` at the moment of the UPDATE. Replays and concurrent losers
-// observe RowsAffected == 0 and get false.
-func (repo *UserRepository) ClaimTOTPStep(ctx context.Context, userID uint, step int64) (bool, error) {
-	result := repo.database.WithContext(ctx).Model(&models.User{}).
-		Where("id = ? AND totp_last_used_step < ?", userID, step).
-		Update("totp_last_used_step", step)
-	if result.Error != nil {
-		return false, result.Error
-	}
-	return result.RowsAffected == 1, nil
-}
-
 func (repo *UserRepository) UpdateByID(ctx context.Context, userID uint, updates map[string]any) error {
 	return repo.database.WithContext(ctx).Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error
 }

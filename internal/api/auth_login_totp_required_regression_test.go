@@ -91,7 +91,7 @@ func TestLogin_TOTPEnabledUser_IssuesPendingCookieAndRedirectsTo2FAChallenge(t *
 //
 // It is not a downgrade of session security: the reset still bumps
 // AuthSessionVersion in the same atomic update that writes the new password
-// hash (internal/db/user_repository.go), so every session predating it dies,
+// hash (internal/db/user_repository_credentials.go), so every session predating it dies,
 // and this response hands out a reset-password cookie rather than a session.
 //
 // The sibling above pins the TOTP-only account, so the two together fix the

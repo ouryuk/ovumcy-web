@@ -1286,7 +1286,7 @@ func TestCompleteOIDCLinkConfirmationRoutesMustChangePasswordToReset(t *testing.
 // precisely the accounts whose second factor is already broken. It is not a
 // downgrade of session security: the reset still bumps AuthSessionVersion in
 // the same atomic update that writes the new password hash
-// (internal/db/user_repository.go).
+// (internal/db/user_repository_credentials.go).
 //
 // This handler is the sharp end of that decision, and the reason the case has
 // to exist HERE and not only at the login route or in the service. It branches

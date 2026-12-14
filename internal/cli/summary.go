@@ -175,7 +175,7 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 	document := buildSummaryDocument(user, opts.days, from, to, logs, symptoms)
 
 	if output == nil {
-		output = os.Stdout
+		output = os.Stdout // codecov:ignore -- only a direct caller can pass nil; RunSummaryCommand passes os.Stdout
 	}
 	if opts.asJSON {
 		payload, err := json.MarshalIndent(document, "", "  ")

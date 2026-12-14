@@ -83,6 +83,28 @@ func applyEmbeddedMigrations(database *gorm.DB, driver Driver) error {
 	return nil
 }
 
+// requireCurrentSchema is applyEmbeddedMigrations without the writes: it
+// accepts only a database that has nothing left to apply and nothing newer.
+func requireCurrentSchema(database *gorm.DB, driver Driver) error {
+	migrations, err := loadEmbeddedMigrations(driver)
+	if err != nil {
+		return err // codecov:ignore -- defensive: the migrations are embedded in the binary
+	}
+	appliedVersions, err := loadAppliedMigrationVersions(database)
+	if err != nil {
+		return err
+	}
+	if err := refuseASchemaWrittenByANewerBinary(migrations, appliedVersions); err != nil {
+		return err
+	}
+	for _, migration := range migrations {
+		if _, applied := appliedVersions[migration.Version]; !applied {
+			return fmt.Errorf("database schema is behind this binary (migration %s is pending): start the server once to apply it", migration.Version)
+		}
+	}
+	return nil
+}
+
 func ensureSchemaMigrationsTable(database *gorm.DB) error {
 	const createTableSQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (

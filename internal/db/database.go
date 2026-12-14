@@ -73,6 +73,39 @@ func OpenDatabaseWithoutMigrations(config Config) (*gorm.DB, error) {
 	return openDatabase(config, false)
 }
 
+// OpenDatabaseReadOnly opens the database for the report subcommands, which
+// promise to write nothing: no migration runs, a SQLite file is opened with
+// mode=ro (so a missing file is an error rather than a fresh database), and a
+// schema that does not match this binary is refused instead of migrated.
+func OpenDatabaseReadOnly(config Config) (*gorm.DB, error) {
+	normalized := config.normalized()
+	if err := normalized.Validate(); err != nil {
+		return nil, err
+	}
+
+	var (
+		database *gorm.DB
+		err      error
+	)
+	switch normalized.Driver {
+	case DriverSQLite:
+		database, err = openSQLiteReadOnlyConnection(normalized.SQLitePath)
+	case DriverPostgres:
+		database, err = openPostgresConnection(normalized.PostgresURL)
+	default:
+		return nil, fmt.Errorf("unsupported DB_DRIVER %q", normalized.Driver)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if err := requireCurrentSchema(database, normalized.Driver); err != nil {
+		closeOpenedPool(database)
+		return nil, err
+	}
+	return database, nil
+}
+
 func openDatabase(config Config, applyMigrations bool) (*gorm.DB, error) {
 	normalized := config.normalized()
 	if err := normalized.Validate(); err != nil {

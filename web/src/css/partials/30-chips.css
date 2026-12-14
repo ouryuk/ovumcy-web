@@ -1,0 +1,200 @@
+@utility choice-option {
+  position: relative;
+  display: block;
+  min-width: 0;
+
+  .sex-activity-row & {
+    min-width: 0;
+  }
+
+  .sex-activity-row-compact & {
+    min-width: 0;
+  }
+
+  .cervical-mucus-row & {
+    min-width: 0;
+  }
+
+  .symptom-grid & {
+    height: 100%;
+    min-width: 0;
+  }
+}
+
+/* The transparent radio/checkbox behind a chip. The selected, disabled and
+   dark-theme states it used to re-declare once per chip name now live on the
+   chip component, keyed off this input. */
+@utility choice-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/*
+  Chip — the one selectable token. It shipped as nine components under three
+  nouns (check-chip, choice-chip, mood-chip, role-chip, sex-chip, radio-tile,
+  the two day-grid cells and the today pill), of which three re-declared the
+  identical surface, selection, disabled and dark-theme blocks verbatim.
+
+  `chip` carries the surface and the states; a layout variant beside it says
+  what shape the token takes. Every declaration that the theme changes reads a
+  --chip-* token, so the component has no :root[data-theme='dark'] block and
+  cannot drift between screens.
+
+  Specificity is deliberate, because a custom utility lands wherever its
+  property group falls in the bundle and order settles nothing:
+    .chip                                base surface
+    .chip-stack / -lead / -round         shape
+    .chip-stack:not(.chip-sm)            the mobile squeeze
+    .chip-sm.chip / .row .chip-x.chip    size, and the row contexts above it
+    .calendar-day-editor-form ...        the compact day panel above those
+*/
+@utility chip {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-control);
+  background: var(--chip-surface);
+  padding: 0.58rem 0.64rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-strong);
+  box-shadow:
+    inset 0 1px 0 var(--chip-rim),
+    var(--elevation-1);
+
+  /* The selected label sits on the darker end of the fill, which flattens to
+     rgb(238, 202, 168) over the page. #7b4d2c measured 4.64:1 there — a pass
+     with no margin left for a rounding difference between engines; the token's
+     #6b4226 measures 5.61:1 against that stop and 7.50:1 against the lighter
+     one. Regression: e2e/a11y-wcag-audit.spec.ts. */
+  .choice-input:checked + & {
+    border-color: var(--chip-selected-border);
+    background: var(--chip-selected-surface);
+    color: var(--chip-selected-ink);
+    box-shadow: var(--chip-selected-shadow);
+  }
+
+  .choice-input:disabled + & {
+    opacity: 0.76;
+  }
+
+  /* Selected but inert: it reads its own quiet surface rather than the
+     selected fill, which under light ink measured 1.52:1. */
+  .choice-input:disabled:checked + & {
+    border-color: var(--border-control);
+    background: var(--surface-quiet);
+    box-shadow: none;
+  }
+}
+
+/* Icon over label, the full-width picker tile. */
+@utility chip-stack {
+  min-height: 3rem;
+  justify-content: center;
+  flex-direction: column;
+
+  @media (max-width: 640px) {
+    &:not(.chip-sm) {
+      flex-direction: row;
+      justify-content: flex-start;
+      min-height: 2.75rem;
+      padding: 0.38rem 0.52rem;
+      gap: 0.36rem;
+    }
+  }
+}
+
+/* Icon then label on one line, the symptom and summary chip. */
+@utility chip-lead {
+  min-height: 2.75rem;
+  justify-content: flex-start;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* A glyph-only token that confirms by lifting instead of by ringing. */
+@utility chip-round {
+  min-height: 3rem;
+  justify-content: center;
+  max-width: 4rem;
+  margin-inline: auto;
+
+  &.chip {
+    border-radius: var(--radius-pill);
+    padding: 0.5rem 0.9rem;
+  }
+
+  .choice-input:checked + &.chip {
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: var(--chip-selected-lift-shadow);
+  }
+
+  .choice-input:checked + & .chip-emoji {
+    transform: scale(1.08);
+  }
+
+  @media (max-width: 640px) {
+    &.chip {
+      min-height: 2.75rem;
+      max-width: none;
+      padding-inline: 0;
+    }
+  }
+}
+
+/* The compact step, shared by every shape. */
+@utility chip-sm {
+  &.chip {
+    min-height: 2.75rem;
+    font-size: var(--text-xs);
+  }
+
+  &.chip.chip-round {
+    max-width: 3.2rem;
+    padding: 0.34rem 0.72rem;
+  }
+
+  & .symptom-label {
+    font-size: var(--text-xs);
+    line-height: 1.1;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* Not selectable: a chip used as a read-only token (logged factors, the sex
+   summary), so it hugs its label instead of filling the column. */
+@utility chip-static {
+  &.chip.chip-lead {
+    width: auto;
+    min-height: 2.1rem;
+    padding-inline: 0.72rem;
+  }
+}
+
+/* A static chip in the selected state — the disclosure summary that says the
+   day already carries a value. It reads the same selection tokens as a checked
+   chip, so "selected" has one definition rather than a light-only copy. */
+@utility chip-selected {
+  &.chip {
+    border-color: var(--chip-selected-border);
+    background: var(--chip-selected-surface);
+    color: var(--chip-selected-ink);
+    box-shadow: var(--chip-selected-shadow);
+  }
+}
+
+@utility chip-icon {
+  font-size: var(--text-base);
+}
+
+@utility chip-emoji {
+  font-size: var(--text-xl);
+  line-height: 1;
+}

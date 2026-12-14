@@ -1,0 +1,300 @@
+@utility mobile-install-offer {
+  margin-top: 0.7rem;
+}
+
+@utility mobile-install-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@utility mobile-install-cta {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+@utility mobile-install-dismiss {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line-soft);
+  background: var(--bg-card);
+  font-size: var(--text-lg);
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+@utility settings-install-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@utility settings-install-copy {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+@utility mobile-tabbar {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line-soft);
+  /* Opaque in both themes: the bar floats over scrolling content, and a
+     translucent background let page text read through it mid-scroll. */
+  background: #fff9f0;
+  box-shadow: var(--elevation-3);
+  padding: 0.24rem 0.42rem;
+
+  :root[data-theme='dark'] & {
+    background: #1e1828;
+    box-shadow: var(--elevation-3);
+  }
+}
+
+@utility mobile-tabbar-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  padding: 0.42rem 0.28rem;
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+@utility mobile-tabbar-link-active {
+  color: var(--text-primary);
+  background: rgba(232, 196, 168, 0.52);
+
+  :root[data-theme='dark'] & {
+    background: rgba(159, 124, 215, 0.34);
+    color: #f2e8ff;
+  }
+}
+
+@utility mobile-tabbar-icon {
+  color: rgba(119, 87, 53, 0.95);
+
+  :root[data-theme='dark'] & {
+    color: rgba(240, 223, 197, 0.92);
+  }
+}
+
+@utility mobile-tabbar-icon-glyph {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+@utility confirm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(22, 16, 12, 0.52);
+  padding: 1rem;
+
+  :root[data-theme='dark'] & {
+    background: rgba(12, 9, 19, 0.72);
+  }
+}
+
+@utility confirm-modal-center {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The dialog's message. It shipped as `journal-subtitle text-sm`, where the
+   heading component's own font-size was the dead half of the tie: the message
+   has always rendered at the small step, and only the weight came from the
+   heading. Stated once here so nothing is dead. */
+@utility confirm-modal-message {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 700;
+}
+
+@utility confirm-modal-actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@utility recovery-code-box {
+  border-radius: var(--radius-card);
+  border: 1px dashed rgba(122, 93, 64, 0.4);
+  background: rgba(255, 248, 240, 0.92);
+  padding: 0.9rem;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #6d4b2b;
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(170, 135, 93, 0.56);
+    background: rgba(40, 32, 53, 0.92);
+    color: #efcd9f;
+  }
+}
+
+@utility danger-title {
+  color: var(--danger-title);
+}
+
+@utility onboarding-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #d4a574, #e8c4a8);
+  transition: width var(--duration-slow) var(--ease-soft);
+
+  &[data-step='1'] {
+    width: 50%;
+  }
+
+  &[data-step='2'] {
+    width: 100%;
+  }
+}
+
+@utility dashboard-secondary-actions {
+  border-top: 1px dashed rgba(177, 86, 78, 0.24);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top-color: rgba(172, 136, 96, 0.24);
+
+  :root[data-theme='dark'] & {
+    border-top-color: rgba(127, 105, 160, 0.24);
+  }
+}
+
+@utility dashboard-danger-actions {
+  border-top: 1px dashed rgba(177, 86, 78, 0.24);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+
+  :root[data-theme='dark'] & {
+    border-top-color: rgba(222, 143, 136, 0.24);
+  }
+}
+
+@utility dashboard-secondary-form {
+  display: flex;
+}
+
+@utility reveal {
+  animation: reveal-up var(--duration-slow) var(--ease-soft);
+}
+
+@utility calendar-day-editor-form {
+  @media (max-width: 640px) {
+    /* The narrowest surface the pickers appear on, so it squeezes them below
+       every row context; the chip classes are named in full because those
+       contexts are two classes deep themselves. The font-size that used to sit
+       here was the compact step again and never applied. */
+    & .chip-sm.chip.chip-stack {
+      min-height: 2.75rem;
+      flex-direction: row;
+      justify-content: center;
+      gap: 0.3rem;
+      padding: 0.28rem 0.4rem;
+    }
+
+    & .chip-sm.chip.chip-stack .chip-icon {
+      font-size: var(--text-sm);
+    }
+  }
+}
+
+@utility main-with-mobile-nav {
+  @media (max-width: 640px) {
+    /* No padding-bottom here on purpose: the element also carries the `py-8`
+       utility, which the bundle emits later and which wins the equal-specificity
+       tie, so the declaration never applied. The clearance that actually meets
+       the floating bar is `footer-with-mobile-nav`, below. The scroll-* rules
+       here do apply — they set no property a utility on this element also sets. */
+    scroll-padding-bottom: var(--mobile-tabbar-safe-space);
+
+    & .card {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+
+    & .card-quiet {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+
+    & .mobile-safe-target {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+
+    & .calendar-legend {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+  }
+}
+
+@utility mobile-safe-target {
+  @media (max-width: 640px) {
+    .main-with-mobile-nav & {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+  }
+}
+
+/* The legend sits above the grid, not under it: nine entries in muted text at
+   the bottom of the panel were off-screen exactly while the grid was being
+   read. Seven concept-level entries fit two or three wrapped lines at 390px,
+   which is what keeps the month itself above the fold. */
+@utility calendar-legend {
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+  color: var(--ink-muted);
+
+  @media (max-width: 640px) {
+    column-gap: 0.55rem;
+    row-gap: 0.25rem;
+
+    .main-with-mobile-nav & {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+  }
+}
+
+@utility footer-with-mobile-nav {
+  @media (max-width: 640px) {
+    /* `:root &` on purpose: the footer also carries the `pb-8` utility, which
+       is emitted after this rule and wins a plain single-class selector. */
+    :root & {
+      padding-bottom: var(--mobile-tabbar-clearance);
+    }
+  }
+}
+
+@utility calendar-tag-label-full {
+  @media (max-width: 640px) {
+    display: none;
+  }
+}

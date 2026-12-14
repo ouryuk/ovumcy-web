@@ -1,0 +1,356 @@
+@utility dashboard-status-line {
+  margin: 0;
+  flex: 1 1 14rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+@utility dashboard-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+@utility dashboard-status-item-warning {
+  border-radius: var(--radius-pill);
+  padding: 0.18rem 0.56rem;
+  font-weight: 700;
+  background: rgba(233, 164, 74, 0.16);
+  color: #9b5f19;
+}
+
+@utility dashboard-status-item-positive {
+  border-radius: var(--radius-pill);
+  padding: 0.18rem 0.56rem;
+  font-weight: 700;
+  background: rgba(102, 168, 104, 0.16);
+  color: #48794b;
+}
+
+@utility dashboard-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+@utility dashboard-quick-action {
+  width: 2.9rem;
+  min-width: 2.9rem;
+  padding-inline: 0;
+  font-size: var(--text-base);
+}
+
+@utility dashboard-once-tip {
+  border-left: 3px solid rgba(212, 165, 116, 0.55);
+  padding-left: 0.7rem;
+}
+
+@utility dashboard-autosave-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  &[data-autosave-state='saving'] {
+    color: var(--accent-strong);
+  }
+
+  &[data-autosave-state='saved'] {
+    color: #4d6e57;
+  }
+
+  &[data-autosave-state='error'] {
+    color: #8d4b45;
+  }
+}
+
+/* The step back from a save the owner never asked for. It rides beside
+   "Saved", so it stays quiet — a text control, never a second primary. */
+@utility autosave-undo-button {
+  flex: 0 0 auto;
+  min-height: 2.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-soft);
+  background: var(--bg-card);
+  padding: 0.15rem 0.75rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--accent-strong);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-elevated);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(169, 137, 231, 0.58);
+    outline-offset: 2px;
+  }
+}
+
+@utility dashboard-section-quick-focus {
+  border-radius: var(--radius-card);
+  box-shadow: 0 0 0 3px rgba(212, 165, 116, 0.18);
+  padding: 0.4rem 0.55rem;
+  margin-inline: -0.55rem;
+}
+
+@utility dashboard-status-separator {
+  color: rgba(172, 136, 96, 0.72);
+}
+
+@utility dashboard-status-header {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.1rem;
+
+  @media (max-width: 640px) {
+    padding: 0.85rem 0.9rem;
+  }
+}
+
+@utility dashboard-status-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 0.9rem;
+}
+
+@utility dashboard-cycle-lead {
+  margin: 0;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+}
+
+@utility dashboard-cycle-lead-day {
+  font-family: 'Quicksand', 'Avenir Next Rounded', 'Trebuchet MS', sans-serif;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+/* The cycle ribbon.
+   One cell per day of the axis. A ring could carry two facts — the day number
+   and four arcs — and everything else the cycle knows had to be written out
+   beside it as another sentence. The linear form carries the phase map, the
+   fertile window, the days a period may start on and the days this account
+   recorded, and it is the only form in which the END of the cycle can be drawn
+   as uncertain: a circle's end meets its own start exactly.
+
+   Colour comes from the --phase-* family, which reuses the calendar's --cal-*
+   channels for the two concepts the calendar also paints, so the two screens
+   cannot disagree about what "menstrual" looks like. Texture is the calendar's
+   as well — hatched for a projected period day, graded for the start window —
+   so fact and estimate keep one visual language across the product. */
+@utility dashboard-cycle-ribbon-wrap {
+  /* The slot always renders so a spec can read the flag; with no honest cycle
+     map to draw it takes no space. `:empty` would not do — the template leaves
+     whitespace text nodes inside it. */
+  &[data-cycle-ribbon-visible='false'] {
+    display: none;
+  }
+}
+
+@utility dashboard-cycle-ribbon {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  height: 2.25rem;
+  border-radius: var(--radius-mark);
+  overflow: hidden;
+  background: var(--surface-quiet);
+
+  @media (max-width: 640px) {
+    height: 2rem;
+  }
+}
+
+@utility dashboard-cycle-ribbon-day {
+  --ribbon-phase: var(--phase-follicular);
+  --ribbon-alpha: 1;
+
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: rgb(var(--ribbon-phase) / var(--ribbon-alpha));
+
+  &[data-phase='menstrual'] {
+    --ribbon-phase: var(--phase-menstrual);
+  }
+
+  &[data-phase='ovulation'] {
+    --ribbon-phase: var(--phase-ovulation);
+  }
+
+  &[data-phase='luteal'] {
+    --ribbon-phase: var(--phase-luteal);
+  }
+
+  /* The cycle is still running here; what is withheld is the phase, because
+     every boundary past the menstrual card is defined in terms of the
+     suppressed ovulation day. A neutral fill at full alpha says "no phase to
+     show"; the transparent 'beyond' below says "the projection ended". Painting
+     them alike read as tracking having stopped mid-cycle. The token sits inside
+     the same mid-lightness band as the four phase fills, so the flags layered
+     over it (the start-window gradient reaches these days) keep the contrast
+     the phase family's own comment documents. */
+  &[data-phase='withheld'] {
+    --ribbon-phase: var(--phase-withheld);
+  }
+
+  /* Past the projected cycle length there is no phase left to claim; the cell
+     exists only because the start window reaches it, and it shows the track. */
+  &[data-phase='beyond'] {
+    --ribbon-alpha: 0;
+  }
+
+  /* A period day still ahead is an estimate, and wears the same HATCH SHAPE
+     the calendar grid gives it — but not the calendar's own colour. On the
+     calendar the texture paints over the plain card; here it paints over a
+     saturated --phase-* fill, and --cal-predicted turned out to sit at nearly
+     the same lightness as --phase-menstrual (measured 1.00-1.02:1 composited,
+     both themes — A11Y-2). A neutral black stripe is far enough from every
+     phase's lightness to clear 3:1 against the fill it is actually layered
+     on, so the ribbon uses its own token instead of the calendar's. */
+  --ribbon-fill-predicted: repeating-linear-gradient(
+    45deg,
+    rgb(0 0 0 / 0.65) 0,
+    rgb(0 0 0 / 0.65) 4px,
+    rgb(0 0 0 / 0.55) 4px,
+    rgb(0 0 0 / 0.55) 9px
+  );
+  &[data-predicted-flow='true'] {
+    background-image: var(--ribbon-fill-predicted);
+  }
+
+  /* The graded tail: the days the next period may start on. Same shape as the
+     calendar's gradient (fading = uncertainty), same reasoning as the hatch
+     above for why the colour is its own token rather than --cal-fill-start-window.
+     The window follows the projected next period, not a fixed offset from
+     today, so it can land on ANY phase card — including past the projected
+     cycle length, on a 'beyond' cell whose own fill is transparent
+     (--ribbon-alpha: 0 above), where the overlay sits directly on the ribbon
+     track/card instead of a phase fill. In the dark theme that track is
+     itself near-black, where a black stripe measured 1.20-1.22:1 (A11Y-2) —
+     overridden below for exactly that combination.
+     Every other combination keeps the black stripe. Two are measured by the
+     dark-mode e2e spec (menstrual for the hatch above, 'beyond' for this
+     gradient — the only two this fixture's variance produces); the rest
+     (follicular/ovulation/luteal, either theme) are not directly exercised by
+     that fixture, but rest on the same lightness ladder the phase family's own
+     comment documents (all four phase fills sit within a similar mid-lightness
+     band in both themes, none near-black) rather than being assumed contrast-
+     safe by inspection alone: the spec now measures every DISTINCT phase a
+     flag is actually painted over, not one fixed cell, so a future fixture
+     change that puts the start window on a different phase is measured too,
+     and reddens here if that phase's fill turns out to sit close enough to
+     black to fail. */
+  --ribbon-fill-start-window: linear-gradient(180deg, rgb(0 0 0 / 0.65) 0%, rgb(0 0 0 / 0.55) 100%);
+  &[data-start-window='true'] {
+    background-image: var(--ribbon-fill-start-window);
+  }
+
+  :root[data-theme='dark'] &[data-phase='beyond'][data-start-window='true'] {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.65) 0%, rgb(255 255 255 / 0.55) 100%);
+  }
+
+  /* Bottom edge — what is estimated: the fertile window and its peak. Fertility
+     is the second axis (#416), so it runs as its own strip under the phase band
+     rather than competing with it for the same colour. */
+  &[data-fertile='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 0.375rem;
+    background: rgb(var(--cal-fertile-ink) / 0.9);
+  }
+
+  &[data-fertile-peak='true']::after {
+    height: 0.5rem;
+    background: rgb(var(--cal-fertile-peak));
+  }
+
+  /* Top edge — what was recorded. It reads in --ink-strong rather than the
+     --ink-accent the calendar's logged dot uses: that dot sits on a white cell,
+     while this one crosses four saturated phase colours, and only the ink token
+     is legible on all of them AND flips with the theme, where a fixed brown
+     would disappear into the dark band. The two edges never compete for the
+     same strip, so a fertile day the owner logged shows both. */
+  &[data-logged='true']::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 0.25rem;
+    background: var(--ink-strong);
+  }
+
+  &[data-today='true'] {
+    box-shadow: inset 0 0 0 2px rgb(var(--cal-today));
+    z-index: 1;
+  }
+}
+
+@utility dashboard-status-notice {
+  margin: 0;
+  color: var(--text-muted);
+  border-left: 3px solid rgba(212, 165, 116, 0.55);
+  padding-left: 0.7rem;
+}
+
+@utility dashboard-status-warnings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+}
+
+@utility dashboard-status-factor-hint {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@utility dashboard-goal-chip {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+
+  & > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@utility dashboard-goal-chip-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.5rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(212, 165, 116, 0.38);
+  padding: 0.3rem 0.85rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(127, 105, 160, 0.5);
+    color: #cbbfb7;
+  }
+}
+
+@utility dashboard-goal-chip-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}

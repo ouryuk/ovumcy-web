@@ -1,0 +1,664 @@
+@layer base {
+  :root {
+    --bg-primary: #fff9f0;
+    --bg-card: #ffffff;
+    --bg-soft: #fff4e8;
+    --bg-soft-strong: rgba(255, 248, 240, 0.82);
+    --text-primary: #5a4a3a;
+    --text-muted: #6f5f50;
+    --accent-primary: #d4a574;
+    --accent-strong: #8f6238;
+    /* Primary-action fills are solid on purpose: white --text-sm/700 text has to
+       clear WCAG AA 4.5:1, and only a flat colour can be verified — a gradient
+       has to be checked stop by stop and automated engines report it as
+       incomplete instead of as a violation. Measured against #fff:
+       #9a5324 5.77:1, #84431a 7.50:1. */
+    --action-primary: #9a5324;
+    --action-primary-hover: #84431a;
+    --brand-color: #4a3d6a;
+    --header-bg: rgba(255, 249, 240, 0.9);
+    --header-border: #ecd9c6;
+    --surface-tint: rgba(255, 255, 255, 0.88);
+    --surface-elevated: rgba(255, 255, 255, 0.95);
+    /* ---- calendar phase/state colours — single source ------------------ */
+    /* One definition per calendar concept, consumed by the day cell, the day
+       tag and the legend swatch alike, so a legend can no longer drift from
+       the thing it explains ("fertile" used to be declared in three places).
+       Channel triplets rather than finished colours: each consumer composes
+       its own alpha with rgb(var(--cal-x) / <a>), and the resulting stops stay
+       rgb()/rgba(), which is the only form the contrast gate can resolve.
+       The --cal-fill-* entries carry the TEXTURE that separates fact from
+       estimate — solid for what was recorded, hatched for a projected period
+       day, graded for the window a period may start in — so a surface picks up
+       colour and texture together and cannot re-invent either. */
+    --cal-period: 199 117 109;
+    --cal-predicted: 212 165 116;
+    --cal-fertile: 184 212 193;
+    --cal-fertile-ink: 112 155 120;
+    --cal-fertile-edge: 217 235 198;
+    --cal-fertile-peak: 142 203 134;
+    --cal-ovulation: 244 213 141;
+    --cal-today: 212 165 116;
+    /* A day tag paints white text on a solid fill, so ovulation and fertile
+       need the deeper reading of the same two concepts; the washes above are
+       mixed for dark text on a card. Theme-independent on purpose — the tag is
+       an opaque chip, not a wash over the surface. */
+    --cal-ovulation-solid: 210 167 79;
+    --cal-fertile-solid: 123 159 135;
+    --cal-fill-period: rgb(var(--cal-period) / 0.2);
+    --cal-fill-predicted: repeating-linear-gradient(
+      45deg,
+      rgb(var(--cal-predicted) / 0.34) 0,
+      rgb(var(--cal-predicted) / 0.34) 4px,
+      rgb(var(--cal-predicted) / 0.08) 4px,
+      rgb(var(--cal-predicted) / 0.08) 9px
+    );
+    --cal-fill-start-window: linear-gradient(
+      180deg,
+      rgb(var(--cal-predicted) / 0.42) 0%,
+      rgb(var(--cal-predicted) / 0.06) 100%
+    );
+    --cal-fill-fertile: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-fertile-ink) / 0.16) 0,
+        rgb(var(--cal-fertile-ink) / 0.16) 6px,
+        rgb(255 255 255 / 0) 6px,
+        rgb(255 255 255 / 0) 14px
+      ),
+      rgb(var(--cal-fertile) / 0.37);
+    /* The two tier washes carry their own alpha rather than a color-mix with
+       white: the wash is laid over the card the same way every other calendar
+       fill is, and the resulting stop stays rgb()/rgba() — color-mix() computes
+       to color(srgb …), which the contrast gate cannot flatten, and these two
+       fills reach it now that the tiers render for every usage goal. */
+    --cal-fill-fertile-edge: rgb(var(--cal-fertile-edge) / 0.76);
+    --cal-fill-fertile-peak: rgb(var(--cal-fertile-peak) / 0.82);
+    /* The third fill: a day that is BOTH a projected bleeding day and inside
+       the fertile window — what a short cycle with a long average period
+       produces, and what the grid used to answer with the period band alone.
+       The two hatches are woven rather than blended: a blend of amber and
+       green is a new colour, which reads as a third unrelated concept, while
+       one hatch crossing the other reads as the two states it is made of. The
+       wash under them is thinner than the fertile one so both directions stay
+       visible over it.
+
+       The goal palette gets a whole fill of its own per goal rather than a
+       token for the fertile stroke alone. A var() inside a custom property is
+       substituted where that property is DECLARED, so a stroke token declared
+       here and overridden on the cell would never reach this value — what
+       inherits down is the already-resolved fill. Three complete fills is the
+       only form in which the swap actually happens.
+
+       Contrast: the WCAG gate measures a cell's flattened background-COLOUR,
+       never its hatches, and each wash below is a colour the gate already
+       clears on another cell — the two goal washes are the same color-mix()
+       the goal fertile-edge fill uses, and the neutral one is thinner than
+       --cal-fill-fertile in the light theme and the same value in the dark.
+       The hatches are the part no cell's gate covers; a check that measured
+       them would be new coverage for the whole family, not for this fill. */
+    --cal-fill-overlap-period-fertile: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-predicted) / 0.36) 0,
+        rgb(var(--cal-predicted) / 0.36) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        rgb(var(--cal-fertile-ink) / 0.3) 0,
+        rgb(var(--cal-fertile-ink) / 0.3) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      rgb(var(--cal-fertile) / 0.26);
+    --cal-fill-overlap-period-fertile-warning: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-predicted) / 0.36) 0,
+        rgb(var(--cal-predicted) / 0.36) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        rgba(196, 116, 33, 0.42) 0,
+        rgba(196, 116, 33, 0.42) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      color-mix(in srgb, var(--fertile-warning-edge) 78%, white 22%);
+    --cal-fill-overlap-period-fertile-positive: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-predicted) / 0.36) 0,
+        rgb(var(--cal-predicted) / 0.36) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        rgba(63, 133, 71, 0.42) 0,
+        rgba(63, 133, 71, 0.42) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      color-mix(in srgb, var(--fertile-positive-edge) 78%, white 22%);
+    --cal-line-period: rgb(var(--cal-period) / 0.7);
+    --cal-line-predicted: rgb(var(--cal-predicted) / 0.85);
+    --cal-line-fertile: rgb(var(--cal-fertile-ink) / 0.7);
+    /* The tier borders were inline on rules that only the two goal selectors
+       ever reached; named here so the newly reachable default goal does not
+       paint a light-theme border in the dark theme. */
+    --cal-line-fertile-edge: rgb(154 184 132 / 0.78);
+    --cal-line-fertile-peak: rgb(93 147 95 / 0.82);
+    /* Dashed like the projected band it is half of, but drawn in the fertile
+       ink: no other state on the grid carries that pair, so the border alone
+       already separates the overlap cell from both of its parents. */
+    --cal-line-overlap-period-fertile: rgb(var(--cal-fertile-ink) / 0.85);
+    /* ---- cycle-phase colours — one source for every phase surface ------ */
+    /* Phase and fertility are two orthogonal axes (#416), and this family is
+       the phase one: menstrual / follicular / ovulation / luteal, never
+       "fertile". The two phases the calendar also paints read its channels
+       rather than restating them — the dashboard hero used to carry four
+       one-off hex values of its own, so "menstrual" was a different colour on
+       Today than on the calendar. Channel triplets, like --cal-*: each
+       consumer composes its own alpha.
+
+       Measured against the white card (light) with the ribbon's own fills:
+       menstrual 3.39:1, ovulation 3.61:1 — the two phases a reader actually
+       looks for clear the 3:1 non-text floor — while follicular 1.71:1 and
+       luteal 2.32:1 sit under it deliberately. The phase fill is a REDUNDANT
+       graphic: the current phase it paints is already stated as visible text
+       in the status line beside it, so 1.4.11 does not bind it (this is
+       independent of aria-hidden — the ribbon now carries a per-day
+       aria-label of its own, for the two per-day facts that have no textual
+       equivalent elsewhere; the phase colour was never that gap). Forcing
+       all four to one contrast level flattens them into a single luminance
+       where neighbouring phases stop being separable at all (measured:
+       adjacent pairs collapse from ~2:1 to ~1.05:1). What the band needs
+       instead is a lightness ladder, which is what these four are: adjacent
+       pairs stay ≥1.46:1 in light and ≥1.96:1 in dark, hue separating them
+       further.
+
+       --phase-withheld is the fifth fill and the one phase colour that is not a
+       phase: it paints the days a suppressed tier keeps but may not name. It
+       never shares a ribbon with follicular, ovulation or luteal — suppression
+       removes all three — so the only adjacency it has to survive is the
+       menstrual block ending into it, and hue cannot help, because a neutral is
+       exactly what "no phase" has to look like. Measured against the white
+       card: 2.20:1, the same deliberately recessive band as follicular and
+       luteal, and 1.54:1 against menstrual beside it. */
+    --phase-menstrual: var(--cal-period);
+    --phase-follicular: 229 192 150;
+    --phase-ovulation: 172 127 36;
+    --phase-luteal: 183 161 212;
+    --phase-withheld: 179 174 168;
+    /* ---- end calendar phase/state colours ------------------------------ */
+    --ovulation-color: rgb(var(--cal-ovulation));
+    --fertile-warning-edge: #f4d8ac;
+    --fertile-warning-peak: #e09b4d;
+    --fertile-positive-edge: #d9f0cf;
+    --fertile-positive-peak: #63b768;
+    --line-soft: #ecd9c6;
+    /* Elevation is a scale, not a per-component decision: three levels, one
+       per theme level. --shadow-soft / --shadow-hover are kept as the names
+       the existing component layer already reads. */
+    --elevation-1: 0 4px 12px rgba(174, 126, 73, 0.12);
+    --elevation-2: 0 10px 24px rgba(174, 126, 73, 0.16);
+    --elevation-3: 0 18px 30px rgba(174, 126, 73, 0.22);
+    --shadow-soft: var(--elevation-2);
+    --shadow-hover: var(--elevation-3);
+    --danger-soft-border: rgba(196, 146, 74, 0.38);
+    --danger-soft-bg: rgba(255, 247, 228, 0.62);
+    /* The destructive section's own surface: a warm neutral a step off the
+       white card, with the danger signal carried by the border and the
+       heading instead of by the field. Measured on #fdf6f1 — --text-primary
+       7.93:1, --text-muted 5.73:1, --danger-title 6.05:1, and the nested
+       danger-soft block composites to #fef7e9 (7.96:1 / 5.74:1). */
+    --danger-strong-border: rgba(177, 86, 78, 0.42);
+    --danger-strong-bg: #fdf6f1;
+    --danger-title: #b91c1c;
+    --chart-grid: rgba(172, 136, 96, 0.26);
+    /* The series line is a non-text graphical object: WCAG 1.4.11 puts its
+       floor at 3:1 against the card it is drawn on. The previous #c4895a
+       measured 2.97:1 against the white card. */
+    --chart-line: #a8622c;
+    --chart-dot: #b9753e;
+    /* The coverline is a reference mark rather than the series, so it reads a
+       step quieter than --chart-line (4.72:1 here) while staying a non-text
+       graphical object with the same 3:1 floor: measured 3.30:1 against the
+       white card the chart shell paints on. */
+    --chart-baseline: #9f8a75;
+    --bg-glow-1: rgba(232, 196, 168, 0.44);
+    --bg-glow-2: rgba(212, 165, 116, 0.24);
+    --bg-stripes: rgba(207, 167, 128, 0.06);
+    --mobile-tabbar-safe-space: calc(8rem + env(safe-area-inset-bottom));
+    /* The floating bar covers 0.75rem of bottom offset plus its own ~3.4rem
+       box; 5rem keeps the last content clear of it at the document bottom. */
+    --mobile-tabbar-clearance: calc(5rem + env(safe-area-inset-bottom));
+
+    /* ---------------------------------------------------------------
+       Semantic colour layer.
+
+       A component picks a token and gets both themes with it, instead of
+       carrying its own :root[data-theme='dark'] override. The palette
+       names above stay as the source these semantics read from; component
+       literals migrate onto this layer incrementally.
+       Text-on-surface pairings are measured over every backdrop the token
+       is composited on, worst case quoted: --ink-strong on --surface-quiet
+       is 8.10:1 light / 11.68:1 dark, --ink-muted on it 5.85:1 light /
+       7.99:1 dark. --border-control and --accent-soft are hairlines and
+       rings, never a text backdrop. */
+    --surface-card: var(--bg-card);
+    --surface-raised: var(--surface-elevated);
+    /* The quiet fill: a control that is inert (selected but disabled), and
+       the thin top rim on a raised selected control. */
+    --surface-quiet: rgba(255, 249, 240, 0.72);
+    --ink-strong: var(--text-primary);
+    --ink-muted: var(--text-muted);
+    --ink-accent: var(--accent-strong);
+    --border-hairline: var(--line-soft);
+    /* The border of an interactive control (tile, chip, icon option). */
+    --border-control: rgba(232, 196, 168, 0.8);
+    /* The accent at low alpha: selection rings, hover hairlines, the tint
+       under an accented lift. */
+    --accent-soft: rgba(186, 131, 80, 0.18);
+
+    /* Chip — the selectable token. Both themes are defined here so the
+       component carries no :root[data-theme='dark'] block of its own, which is
+       what let the resting and the selected fill drift apart per screen.
+       Text-on-chip worst cases, measured: --ink-strong on --chip-surface
+       8.10:1 light / 11.68:1 dark; --chip-selected-ink on the darker stop of
+       --chip-selected-surface 5.61:1 light (7.50:1 on the lighter stop) and
+       9.42:1 dark. */
+    --chip-surface: linear-gradient(
+      180deg,
+      rgba(255, 252, 247, 0.96),
+      rgba(255, 243, 229, 0.88)
+    );
+    /* The thin lit rim along the top edge; the same value in both themes. */
+    --chip-rim: rgba(255, 255, 255, 0.74);
+    --chip-selected-surface: linear-gradient(
+      135deg,
+      rgba(255, 236, 215, 0.98),
+      rgba(237, 197, 160, 0.92)
+    );
+    --chip-selected-border: rgba(186, 131, 80, 0.95);
+    --chip-selected-ink: #6b4226;
+    --chip-selected-shadow:
+      inset 0 1px 0 var(--surface-quiet), 0 0 0 2px var(--accent-soft),
+      var(--elevation-2);
+    /* The mood chip lifts instead of ringing, so it carries its own shadow. */
+    --chip-selected-lift-shadow:
+      0 0 0 3px rgba(186, 131, 80, 0.24), var(--elevation-2);
+    /* The radio itself is transparent, so the focus ring is painted on the
+       chip beside it. */
+    --chip-focus-ring: rgba(186, 131, 80, 0.58);
+
+    /* Card — the grouping surface, its quiet nested level, the auth hero and
+       the empty-state illustration frame. Same reason as the chip: one token
+       per surface instead of one dark block per card. */
+    --card-quiet-surface: rgba(255, 248, 240, 0.8);
+    --card-hero-surface:
+      linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.97),
+        rgba(255, 243, 229, 0.95)
+      ),
+      var(--surface-card);
+    --card-illustration-border: rgba(182, 142, 101, 0.28);
+    --card-illustration-surface:
+      radial-gradient(
+        circle at top,
+        rgba(255, 255, 255, 0.8),
+        rgba(255, 247, 239, 0.94)
+      ),
+      linear-gradient(
+        160deg,
+        rgba(255, 249, 244, 0.96),
+        rgba(250, 236, 219, 0.92)
+      );
+
+    /* ---------------------------------------------------------------
+       Type scale. Sizes that sit inside half a pixel of each other cannot
+       carry hierarchy, so the ladder has real jumps and ends in a display
+       size. Keys that Tailwind also defines (xs, sm, base, lg, xl, 2xl)
+       hold Tailwind's own values, so `text-sm` in a template and
+       var(--text-sm) in the component layer stay the same size. */
+    --text-3xs: 0.5rem;
+    --text-2xs: 0.6875rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-display: clamp(1.875rem, 3vw, 2.5rem);
+
+    /* ---------------------------------------------------------------
+       Radius scale: one card radius, one control radius, the pill for
+       genuinely pill-shaped controls, and a mark radius for the 4px
+       details that are neither (checkbox, legend swatch). */
+    --radius-card: 1rem;
+    --radius-control: 0.75rem;
+    --radius-pill: 999px;
+    --radius-mark: 0.25rem;
+
+    /* ---------------------------------------------------------------
+       Motion scale: three durations and one soft, slightly slow easing
+       applied everywhere, replacing six ad-hoc durations. */
+    --duration-fast: 140ms;
+    --duration-base: 200ms;
+    --duration-slow: 300ms;
+    --ease-soft: cubic-bezier(0.32, 0.06, 0.22, 1);
+
+    /* ---------------------------------------------------------------
+       Button roles. A button has three roles — primary (the one action
+       a screen is for), secondary (everything else) and destructive —
+       plus one inactive state shared by all of them. Each is defined
+       here once, so a call site chooses a role and never a colour, and
+       the quiet variant is the secondary role with accent ink rather
+       than a role of its own.
+       Ratios for --text-sm/700 text, worst case over the surface the
+       role is painted on, at rest and hovered: primary ink 5.77:1 /
+       7.50:1 light and 5.14:1 / 6.40:1 dark; secondary ink 8.45:1 /
+       6.69:1 and 11.80:1 / 8.77:1; quiet ink 6.38:1 / 5.06:1 and
+       8.04:1 / 5.97:1; destructive ink 5.75:1 / 5.11:1 and 8.18:1 /
+       6.63:1. The inactive state is exempt (WCAG 1.4.3) and the
+       contrast gate skips it. */
+    --btn-primary-bg: var(--action-primary);
+    --btn-primary-bg-hover: var(--action-primary-hover);
+    --btn-primary-ink: #ffffff;
+    --btn-surface: rgba(255, 255, 255, 0.9);
+    --btn-surface-hover: rgba(232, 196, 168, 0.45);
+    --btn-surface-border: var(--border-hairline);
+    --btn-surface-ink: var(--ink-strong);
+    --btn-quiet-ink: #7f5630;
+    --btn-destructive-bg: rgba(252, 232, 229, 0.95);
+    --btn-destructive-bg-hover: rgba(250, 215, 209, 0.95);
+    --btn-destructive-border: rgba(177, 86, 78, 0.4);
+    --btn-destructive-ink: #9b3d36;
+    --btn-inactive-opacity: 0.5;
+  }
+
+  /* The motion scale is the single lever, so the preference is honoured in
+     one block. 0.01ms rather than 0 keeps transitionend/animationend firing
+     for anything that waits on them. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0.01ms;
+      --duration-base: 0.01ms;
+      --duration-slow: 0.01ms;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg-primary: #18141f;
+    --bg-card: #241f2f;
+    --bg-soft: #2b2439;
+    --bg-soft-strong: rgba(39, 31, 52, 0.86);
+    --text-primary: #efe6df;
+    --text-muted: #cbbfb7;
+    --accent-primary: #d2935c;
+    --accent-strong: #f0b57f;
+    /* Dark theme lifts each fill just far enough to separate from the card
+       (>=3:1 against #241f2f) while keeping white text above 4.5:1. Measured
+       against #fff: #a35b2b 5.14:1, #8f4e22 6.40:1. */
+    --action-primary: #a35b2b;
+    --action-primary-hover: #8f4e22;
+    --brand-color: #ece3ff;
+    --header-bg: rgba(24, 20, 31, 0.9);
+    --header-border: rgba(101, 84, 126, 0.65);
+    --surface-tint: rgba(38, 31, 50, 0.82);
+    --surface-elevated: rgba(46, 38, 60, 0.92);
+    /* ---- calendar phase/state colours — dark ---------------------------- */
+    /* Only the triplets and the alphas that need it are restated: the fills
+       above are expressions over these, so the texture stays one definition
+       across both themes. A projected fill is kept a shade thinner here — the
+       day number is light text, so a lighter wash costs contrast. */
+    --cal-period: 222 143 136;
+    --cal-predicted: 210 147 92;
+    --cal-fertile: 137 179 154;
+    --cal-fertile-ink: 164 203 174;
+    --cal-fertile-edge: 110 148 109;
+    --cal-fertile-peak: 152 212 148;
+    --cal-ovulation: 214 176 98;
+    --cal-today: 216 176 98;
+    --cal-fill-period: rgb(var(--cal-period) / 0.24);
+    /* Every green FILL is deeper here than the light-theme green it shares a
+       name with: the day number is light text on a dark card, so a wash mixed
+       toward the light greens drops it from ~7:1 to ~4:1. The literals sit in
+       the token block, where the cell and the legend swatch both read them —
+       that is what keeps the two from drifting the way they had. */
+    --cal-fill-fertile: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-fertile-ink) / 0.12) 0,
+        rgb(var(--cal-fertile-ink) / 0.12) 6px,
+        rgb(255 255 255 / 0) 6px,
+        rgb(255 255 255 / 0) 14px
+      ),
+      rgb(69 109 88 / 0.34);
+    --cal-fill-fertile-edge: rgb(92 125 86 / 0.5);
+    --cal-fill-fertile-peak: rgb(78 136 79 / 0.58);
+    /* The weave keeps both hatch expressions and restates only the wash under
+       them, for the reason the fertile fill above restates its own: mixed
+       toward the light-theme green it lifts the cell under light day numbers. */
+    --cal-fill-overlap-period-fertile: repeating-linear-gradient(
+        45deg,
+        rgb(var(--cal-predicted) / 0.3) 0,
+        rgb(var(--cal-predicted) / 0.3) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        rgb(var(--cal-fertile-ink) / 0.22) 0,
+        rgb(var(--cal-fertile-ink) / 0.22) 3px,
+        rgb(255 255 255 / 0) 3px,
+        rgb(255 255 255 / 0) 10px
+      ),
+      rgb(69 109 88 / 0.34);
+    --cal-line-predicted: rgb(var(--cal-predicted) / 0.82);
+    --cal-line-fertile: rgb(var(--cal-fertile) / 0.8);
+    /* Lighter than the fill it outlines, the way every dark-theme calendar
+       border is; the light-theme ink triplet is too dark against this card. */
+    --cal-line-overlap-period-fertile: rgb(var(--cal-fertile) / 0.85);
+    /* The tier borders derive from the tier identity colours here: on a dark
+       card the border has to be lighter than the fill it outlines, which is the
+       opposite of what the light theme needs. */
+    --cal-line-fertile-edge: rgb(var(--cal-fertile-edge) / 0.92);
+    --cal-line-fertile-peak: rgb(var(--cal-fertile-peak) / 0.78);
+    /* ---- cycle-phase colours — dark ------------------------------------- */
+    /* Menstrual follows the --cal-period triplet restated above; the other
+       three are SELECTED against the dark card, never flipped from their light
+       values — the same rule the chart line follows. The ladder inverts with
+       the ground: follicular and luteal are the recessive pair here as there,
+       but on a dark card recessive means darker. Measured against the card:
+       menstrual 6.39:1, ovulation 9.67:1, follicular 3.26:1, luteal 3.04:1;
+       adjacent pairs ≥1.96:1.
+
+       --phase-withheld (see the light block for what it is) is 3.14:1 against
+       the card and 2.04:1 against the menstrual block it always follows. It is
+       darker than the light theme's neutral rather than a flip of it, for the
+       ladder reason above: a mid-grey selected for the light card lands at
+       1.27:1 from menstrual here, which is the one pair that has to separate. */
+    --phase-follicular: 143 105 68;
+    --phase-ovulation: 236 196 110;
+    --phase-luteal: 121 96 160;
+    --phase-withheld: 112 108 118;
+    /* ---- end calendar phase/state colours — dark ------------------------ */
+    --ovulation-color: rgb(var(--cal-ovulation));
+    --fertile-warning-edge: #8d7047;
+    --fertile-warning-peak: #d49d59;
+    --fertile-positive-edge: #5f8f62;
+    --fertile-positive-peak: #88c884;
+    --line-soft: rgba(116, 96, 145, 0.58);
+    --elevation-1: 0 6px 14px rgba(8, 5, 12, 0.34);
+    --elevation-2: 0 14px 28px rgba(8, 5, 12, 0.45);
+    --elevation-3: 0 20px 36px rgba(6, 4, 10, 0.6);
+    --shadow-soft: var(--elevation-2);
+    --shadow-hover: var(--elevation-3);
+    --danger-soft-border: rgba(214, 168, 95, 0.48);
+    --danger-soft-bg: rgba(67, 48, 24, 0.48);
+    /* Dark side of the same pairing. Measured on #2b2229 —
+       --text-primary 12.51:1, --text-muted 8.56:1, --danger-title 8.83:1;
+       the nested danger-soft block composites to #372921 (11.36:1 / 7.78:1). */
+    --danger-strong-border: rgba(215, 113, 113, 0.62);
+    --danger-strong-bg: #2b2229;
+    --danger-title: #ffb0aa;
+    --chart-grid: rgba(169, 146, 184, 0.32);
+    /* Validated against the elevated dark surface #2e263c; #d29f74 was too
+       light and under-saturated on it. */
+    --chart-line: #c07f3c;
+    --chart-dot: #e4b385;
+    /* The dark half the token never had: both the stylesheet and chart-lite.js
+       fell back to the light #9f8a75, so the coverline was painted with a
+       light-theme colour on the dark card. Measured against the same elevated
+       dark surface #2e263c as --chart-line: 3.66:1, and 4.24:1 against the
+       chart shell's own #211b2c — clear of the 3:1 floor for a non-text mark
+       and still under --chart-line's 4.35:1, so the reference keeps reading
+       behind the series. */
+    --chart-baseline: #8a7b93;
+    --bg-glow-1: rgba(141, 104, 189, 0.18);
+    --bg-glow-2: rgba(226, 152, 109, 0.14);
+    --bg-stripes: rgba(138, 118, 170, 0.09);
+
+    /* Semantic colour layer, dark side. The aliases above resolve through
+       the palette names and need no restatement here; only the three
+       value-bearing tokens do. */
+    --surface-quiet: rgba(46, 38, 61, 0.84);
+    --border-control: rgba(127, 105, 160, 0.72);
+    --accent-soft: rgba(222, 176, 117, 0.2);
+
+    /* Button roles, dark side. Only the value-bearing entries are
+       restated; the rest resolve through the aliases above. The
+       destructive hover is stated here because the light one used to be
+       masked by the dark base rule's specificity, so hovering a
+       destructive action in this theme painted nothing at all. */
+    --btn-surface: rgba(47, 38, 63, 0.86);
+    --btn-surface-hover: rgba(159, 124, 215, 0.26);
+    --btn-quiet-ink: #f0b57f;
+    --btn-destructive-bg: rgba(105, 49, 49, 0.82);
+    --btn-destructive-bg-hover: rgba(126, 60, 60, 0.86);
+    --btn-destructive-border: rgba(196, 108, 108, 0.58);
+    --btn-destructive-ink: #ffd3d0;
+
+    /* Chip, dark side. --chip-rim is deliberately absent: the lit top edge is
+       the same white hairline in both themes, which is what the component
+       already rendered. */
+    --chip-surface: var(--surface-quiet);
+    --chip-selected-surface: linear-gradient(
+      135deg,
+      rgba(103, 73, 46, 0.9),
+      rgba(66, 48, 86, 0.88)
+    );
+    --chip-selected-border: rgba(222, 176, 117, 0.9);
+    --chip-selected-ink: var(--ink-strong);
+    --chip-selected-shadow: 0 0 0 2px var(--accent-soft), var(--elevation-2);
+    --chip-selected-lift-shadow:
+      0 0 0 3px rgba(222, 176, 117, 0.22), var(--elevation-2);
+    --chip-focus-ring: rgba(222, 176, 117, 0.7);
+
+    /* Card, dark side. --card-illustration-border/-surface below; the hero
+       reads the same two-stop recipe over the dark card. */
+    --card-quiet-surface: var(--bg-soft-strong);
+    --card-hero-surface:
+      linear-gradient(145deg, rgba(47, 40, 62, 0.98), rgba(34, 28, 45, 0.95)),
+      var(--surface-card);
+    --card-illustration-border: rgba(157, 129, 196, 0.24);
+    --card-illustration-surface:
+      radial-gradient(
+        circle at top,
+        rgba(76, 62, 99, 0.8),
+        rgba(46, 37, 61, 0.95)
+      ),
+      linear-gradient(160deg, rgba(45, 37, 59, 0.98), rgba(34, 28, 45, 0.95));
+  }
+
+  html,
+  body {
+    min-height: 100%;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: "Nunito", "Avenir Next", "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-image:
+      radial-gradient(circle at 15% -10%, var(--bg-glow-1), transparent 36%),
+      radial-gradient(circle at 84% 3%, var(--bg-glow-2), transparent 32%),
+      repeating-linear-gradient(
+        -45deg,
+        var(--bg-stripes) 0,
+        var(--bg-stripes) 2px,
+        transparent 2px,
+        transparent 16px
+      );
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Quicksand", "Avenir Next Rounded", "Trebuchet MS", sans-serif;
+    color: var(--text-primary);
+    letter-spacing: 0.01em;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid rgba(186, 131, 80, 0.58);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+
+  @keyframes reveal-up {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes status-fade {
+    to {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+}
+
+.chart-shell > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+}

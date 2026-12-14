@@ -1,0 +1,178 @@
+/*
+  Card — the one grouping surface. Ten per-screen names carried this same
+  rectangle (journal / stat / phase-mood / phase-symptom / settings-symptom /
+  confirm-modal / danger-soft / danger-strong / stats-empty-hero); what actually
+  differed between them was emphasis and density, so those are the variants
+  below and nothing else is. A card is a grouping claim: if nothing is being
+  grouped, it is a rectangle and does not get one.
+*/
+@utility card {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform var(--duration-base) var(--ease-soft),
+    box-shadow var(--duration-base) var(--ease-soft);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+
+  @media (max-width: 640px) {
+    .main-with-mobile-nav & {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+  }
+}
+
+/* The quiet level: a card nested inside a card, which is why it neither lifts
+   nor casts a shadow. */
+@utility card-quiet {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-hairline);
+  background: var(--card-quiet-surface);
+  padding: 0.9rem 1rem;
+
+  @media (max-width: 640px) {
+    .main-with-mobile-nav & {
+      scroll-margin-bottom: var(--mobile-tabbar-safe-space);
+    }
+  }
+}
+
+/* The single-panel screens (auth, onboarding, 404) — one card carrying the
+   whole page, warmed a step above the flat surface. */
+@utility card-hero {
+  background: var(--card-hero-surface);
+  border-radius: var(--radius-card);
+}
+
+/* Density, not a screen: the KPI tiles on Insights. */
+@utility card-dense {
+  padding: 1rem;
+
+  @media (max-width: 640px) {
+    padding: 0.9rem;
+  }
+}
+
+/* A card that is a grid or flex child and must be allowed to shrink inside its
+   track. Replaces settings-symptom-card, phase-mood-card and phase-symptom-card,
+   which each declared a different subset of the same three properties. */
+@utility card-fit {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The confirmation dialog's panel: a card sized to a sentence. */
+@utility card-modal {
+  width: min(32rem, 100%);
+  padding: 1.25rem;
+}
+
+/* Emphasis. Written against the base classes so the pair stays
+   order-independent, the way nav-user-chip-active is. */
+@utility card-danger-soft {
+  &:is(.card, .card-quiet) {
+    border: 1px solid var(--danger-soft-border);
+    background: var(--danger-soft-bg);
+  }
+}
+
+@utility card-danger-strong {
+  &:is(.card, .card-quiet) {
+    /* The wash the surface never had: the shipped rule read `var(--panel-bg)`,
+       an undefined token, so the declaration was invalid at computed-value
+       time and the zone rendered unfilled. It is a quiet warm neutral, one
+       step off the page rather than an alarm field — the section has to be
+       plainly findable, which is a matter of it reading as its own surface
+       with a danger-toned border and heading, not of shouting. Both themes
+       carry the pairing measured in the token block. */
+    border: 1px solid var(--danger-strong-border);
+    background: var(--danger-strong-bg);
+    box-shadow: none;
+  }
+}
+
+/* The Insights empty state's illustration frame. It is a card surface, but it
+   is not a target, so it does not take the card's hover lift. */
+@utility card-illustration {
+  position: relative;
+  width: min(100%, 17rem);
+  padding: 1rem 1rem 0.9rem;
+  overflow: hidden;
+
+  &.card {
+    border-color: var(--card-illustration-border);
+    background: var(--card-illustration-surface);
+  }
+
+  &.card:hover {
+    transform: none;
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+@utility auth-panel-transition {
+  transition:
+    opacity var(--duration-base) var(--ease-soft),
+    transform var(--duration-base) var(--ease-soft);
+}
+
+@utility auth-panel-enter {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+@utility auth-panel-exit {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+@utility journal-kicker {
+  margin-bottom: 0.35rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+@utility journal-title {
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: 1.2;
+
+  @media (max-width: 640px) {
+    font-size: var(--text-2xl);
+  }
+}
+
+@utility journal-subtitle {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.25;
+
+  @media (max-width: 640px) {
+    font-size: var(--text-lg);
+  }
+}
+
+@utility journal-muted {
+  color: var(--text-muted);
+
+  .settings-tracking-toggle-copy & {
+    max-width: 68ch;
+  }
+}
+
+@utility inline-link {
+  font-weight: 700;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -112,7 +111,7 @@ func runExportCommand(databaseConfig db.Config, args []string, output io.Writer)
 		return err
 	}
 
-	database, err := db.OpenDatabase(databaseConfig)
+	database, err := db.OpenDatabaseReadOnly(databaseConfig)
 	if err != nil {
 		return fmt.Errorf("database init failed: %w", err)
 	}
@@ -156,8 +155,7 @@ func runExportCommand(databaseConfig db.Config, args []string, output io.Writer)
 	if output == nil {
 		output = os.Stdout
 	}
-	_, _ = output.Write(payload)
-	return nil
+	return writeReport(output, payload)
 }
 
 // parseExportArgs parses `export <email> [--id <id>] [--out <path>]`. Flags
@@ -200,11 +198,11 @@ func parseExportArgs(args []string) (exportOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
-			if err != nil {
+			parsed, ok := parseReportID(value)
+			if !ok {
 				return exportOptions{}, errors.New(exportUsage)
 			}
-			opts.userID = uint(parsed)
+			opts.userID = parsed
 		case "out":
 			opts.out = value
 		default:
@@ -304,8 +302,12 @@ func exportSymptomTypeFrom(symptom models.SymptomType) exportSymptomType {
 func writeExportFile(path string, payload []byte) error {
 	// #nosec G304 -- the path is the operator's own --out argument to a local CLI command, never
 	// request input, and the file is created with mode 0600 before any byte is written.
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o600)
 	if err != nil {
+		return fmt.Errorf("write export: %w", err)
+	}
+	if err := restrictAndTruncate(file); err != nil {
+		_ = file.Close()
 		return fmt.Errorf("write export: %w", err)
 	}
 	if _, err := file.Write(payload); err != nil {
@@ -316,4 +318,21 @@ func writeExportFile(path string, payload []byte) error {
 		return fmt.Errorf("write export: %w", err)
 	}
 	return nil
+}
+
+// restrictAndTruncate narrows an existing file to 0600 and empties it: the mode
+// OpenFile takes applies only to a file it creates. A pipe or device named as
+// --out is left as it is.
+func restrictAndTruncate(file *os.File) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return nil
+	}
+	if err := file.Chmod(0o600); err != nil {
+		return err
+	}
+	return file.Truncate(0)
 }

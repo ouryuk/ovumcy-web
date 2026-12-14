@@ -2,7 +2,7 @@
 
 Keep project instructions in `AGENTS.md` only. Never create `CLAUDE.md`, `GEMINI.md`, or separate agent-specific rules.
 
-Self-hosted cycle-tracking web app: Go 1.26 backend (Fiber v3, GORM with Postgres/SQLite) + server-rendered templates and vanilla-JS frontend bundle.
+Self-hosted cycle-tracking web app: Go 1.27 backend (Fiber v3, GORM with Postgres/SQLite) + server-rendered templates and vanilla-JS frontend bundle.
 
 ## Pinned Invariants
 - **Verify Go:** `./scripts/agent-run.sh go vet ./... && ./scripts/agent-run.sh go test ./...` (targeted: `./scripts/agent-run.sh go test ./internal/<pkg>/...`).

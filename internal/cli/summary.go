@@ -126,7 +126,7 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 		return err
 	}
 
-	database, err := db.OpenDatabase(databaseConfig)
+	database, err := db.OpenDatabaseReadOnly(databaseConfig)
 	if err != nil {
 		return fmt.Errorf("database init failed: %w", err)
 	}
@@ -148,9 +148,13 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 		return mapOperatorUserLookupError(err, opts.userID, opts.email)
 	}
 
-	to := summaryNow()
-	year, month, day := to.Date()
-	to = time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	timezone, err := storedTimezone(repositories, user.ID)
+	if err != nil {
+		return err
+	}
+	_, location := reportTimezone("", timezone)
+	year, month, day := summaryNow().In(location).Date()
+	to := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 	from := to.AddDate(0, 0, -(opts.days - 1))
 	// ListByUserRange's upper bound is EXCLUSIVE (`date < to`), so the window
 	// "to" day is included by querying one day past it. The lower bound is
@@ -168,24 +172,17 @@ func runSummaryCommand(databaseConfig db.Config, args []string, output io.Writer
 
 	document := buildSummaryDocument(user, opts.days, from, to, logs, symptoms)
 
+	if output == nil {
+		output = os.Stdout
+	}
 	if opts.asJSON {
 		payload, err := json.MarshalIndent(document, "", "  ")
 		if err != nil {
 			return fmt.Errorf("render summary: %w", err)
 		}
-		payload = append(payload, '\n')
-		if output == nil {
-			output = os.Stdout
-		}
-		_, _ = output.Write(payload)
-		return nil
+		return writeReport(output, append(payload, '\n'))
 	}
-
-	if output == nil {
-		output = os.Stdout
-	}
-	_, _ = io.WriteString(output, renderSummaryTable(document))
-	return nil
+	return writeReport(output, []byte(renderSummaryTable(document)))
 }
 
 // parseSummaryArgs parses `summary <email> [--id <id>] [--days 7|30|90]
@@ -231,11 +228,11 @@ func parseSummaryArgs(args []string) (summaryOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
-			if err != nil {
+			parsed, ok := parseReportID(value)
+			if !ok {
 				return summaryOptions{}, errors.New(summaryUsage)
 			}
-			opts.userID = uint(parsed)
+			opts.userID = parsed
 		case "days":
 			parsed, err := strconv.Atoi(value)
 			if err != nil || !summaryWindows[parsed] {

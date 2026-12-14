@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -103,7 +102,7 @@ func runTrendsCommand(databaseConfig db.Config, args []string, output io.Writer)
 		return err
 	}
 
-	database, err := db.OpenDatabase(databaseConfig)
+	database, err := db.OpenDatabaseReadOnly(databaseConfig)
 	if err != nil {
 		return fmt.Errorf("database init failed: %w", err)
 	}
@@ -136,8 +135,14 @@ func runTrendsCommand(databaseConfig db.Config, args []string, output io.Writer)
 		return fmt.Errorf("trends symptoms: %w", err)
 	}
 
-	trends := services.BuildCyclePhaseTrends(opts.tz, logs, symptoms)
-	document := buildTrendsDocument(user, opts.tz, trends)
+	stored, err := storedTimezone(repositories, user.ID)
+	if err != nil {
+		return err
+	}
+	tz, _ := reportTimezone(opts.tz, stored)
+
+	trends := services.BuildCyclePhaseTrends(tz, logs, symptoms)
+	document := buildTrendsDocument(user, tz, trends)
 
 	if output == nil {
 		output = os.Stdout
@@ -147,21 +152,18 @@ func runTrendsCommand(databaseConfig db.Config, args []string, output io.Writer)
 		if err != nil {
 			return fmt.Errorf("render trends: %w", err)
 		}
-		payload = append(payload, '\n')
-		_, _ = output.Write(payload)
-		return nil
+		return writeReport(output, append(payload, '\n'))
 	}
-	_, _ = io.WriteString(output, renderTrendsTable(document))
-	return nil
+	return writeReport(output, []byte(renderTrendsTable(document)))
 }
 
 // parseTrendsArgs parses `trends <email> [--id <id>] [--tz <IANA name>]
 // [--json]`. Flags accept both `--flag value` and `--flag=value`; an --id
-// with no email is accepted as in `export`; --tz defaults to UTC and must
-// resolve to a location time.LoadLocation accepts; a second positional, an
+// with no email is accepted as in `export`; --tz defaults to the
+// owner's stored timezone (else UTC) and must resolve to a location time.LoadLocation accepts; a second positional, an
 // unknown flag or a bad --tz returns trendsUsage.
 func parseTrendsArgs(args []string) (trendsOptions, error) {
-	opts := trendsOptions{tz: "UTC"}
+	opts := trendsOptions{}
 	for index := 0; index < len(args); index++ {
 		arg := strings.TrimSpace(args[index])
 		if arg == "" {
@@ -199,11 +201,11 @@ func parseTrendsArgs(args []string) (trendsOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
-			if err != nil {
+			parsed, ok := parseReportID(value)
+			if !ok {
 				return trendsOptions{}, errors.New(trendsUsage)
 			}
-			opts.userID = uint(parsed)
+			opts.userID = parsed
 		case "tz":
 			if _, err := time.LoadLocation(value); err != nil {
 				return trendsOptions{}, errors.New(trendsUsage)

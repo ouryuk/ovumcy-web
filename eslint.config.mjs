@@ -8,12 +8,13 @@ export default [
       "node_modules/",
       "web/src/js/app/*.js",
       "web/src/js/settings-export/*.js",
+      "web/src/js/chart-lite/*.js",
       "web/static/js/htmx.min.js",
       "scripts/take-screenshots.mjs"
     ]
   },
   {
-    // The app/ and settings-export/ sources are non-standalone IIFE fragments
+    // The app/, settings-export/ and chart-lite/ sources are non-standalone IIFE fragments
     // (the wrapper open/close and shared closure are split across files), so
     // they are ignored above and linted through their concatenated bundles
     // in web/static/js instead. build-js.mjs keeps those bundles in sync and

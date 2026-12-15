@@ -1,0 +1,333 @@
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility app-shell {
+  @apply flex min-h-screen flex-col;
+}
+
+@utility container-main {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+}
+
+/* The first-party icon set. The sprite is inlined once per document by the base
+   layout and holds <symbol> definitions only, so it must take no space and paint
+   nothing; it is collapsed rather than display:none, which some engines have
+   treated as a reason to skip resolving <use> references into it. */
+@utility icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* An icon sizes off the font-size of whatever it decorates — the emoji it
+   replaced did the same — and inherits colour through currentColor, so themes
+   and state colours need no icon-specific rule. The stroke properties are
+   inherited, which is what carries them into the <use> shadow tree. */
+@utility icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.18em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@utility skip-link {
+  position: absolute;
+  top: -100vh;
+  left: 1rem;
+  z-index: 60;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--header-border);
+  background: var(--header-bg);
+  color: var(--brand-color);
+  font-size: var(--text-sm);
+  font-weight: 600;
+
+  &:focus {
+    top: 0.75rem;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(169, 137, 231, 0.58);
+    outline-offset: 3px;
+  }
+}
+
+@utility paper-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--header-border);
+  background: var(--header-bg);
+  backdrop-filter: blur(8px);
+}
+
+@utility brand-mark {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  color: var(--brand-color);
+
+  &:focus-visible {
+    outline: 2px solid rgba(169, 137, 231, 0.58);
+    outline-offset: 3px;
+  }
+}
+
+@utility brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+}
+
+@utility brand-symbol {
+  width: 1.72rem;
+  height: 1.72rem;
+  flex: 0 0 auto;
+}
+
+@utility brand-wordmark {
+  font-family: 'Quicksand', 'Avenir Next Rounded', 'Trebuchet MS', sans-serif;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: 0.048em;
+  color: var(--brand-color);
+  line-height: 1;
+}
+
+@utility lang-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-tint);
+  padding: 0.2rem;
+
+  & .lang-link-active {
+    background: linear-gradient(135deg, #7f4f24, #8f5d2b);
+    color: #fff7ed !important;
+    -webkit-text-fill-color: #fff7ed !important;
+    border-color: rgba(132, 82, 44, 0.45);
+    text-shadow: 0 1px 1px rgba(89, 58, 32, 0.32);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.12),
+      var(--elevation-1);
+  }
+
+  & .lang-link[aria-current='page'] {
+    background: linear-gradient(135deg, #7f4f24, #8f5d2b);
+    color: #fff7ed !important;
+    -webkit-text-fill-color: #fff7ed !important;
+    border-color: rgba(132, 82, 44, 0.45);
+    text-shadow: 0 1px 1px rgba(89, 58, 32, 0.32);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.12),
+      var(--elevation-1);
+  }
+
+  :root[data-theme='dark'] & .lang-link-active {
+    background: linear-gradient(135deg, #55408b, #6d51ad);
+    color: #f7f3ff !important;
+    -webkit-text-fill-color: #f7f3ff !important;
+    border-color: rgba(210, 190, 244, 0.35);
+    text-shadow: 0 1px 1px rgba(28, 21, 37, 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgba(247, 243, 255, 0.08),
+      var(--elevation-1);
+  }
+
+  :root[data-theme='dark'] & .lang-link[aria-current='page'] {
+    background: linear-gradient(135deg, #55408b, #6d51ad);
+    color: #f7f3ff !important;
+    -webkit-text-fill-color: #f7f3ff !important;
+    border-color: rgba(210, 190, 244, 0.35);
+    text-shadow: 0 1px 1px rgba(28, 21, 37, 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgba(247, 243, 255, 0.08),
+      var(--elevation-1);
+  }
+
+  @media (max-width: 640px) {
+    justify-content: flex-end;
+  }
+}
+
+@utility settings-interface-grid {
+  display: grid;
+  gap: 1rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@utility settings-interface-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 100%;
+}
+
+@utility settings-interface-options {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+@utility settings-interface-language-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@utility settings-interface-theme-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@utility settings-interface-option {
+  & .chip {
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@utility lang-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2.5rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0.28rem 0.34rem;
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  -webkit-text-fill-color: currentColor;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-soft),
+    color var(--duration-fast) var(--ease-soft),
+    box-shadow var(--duration-fast) var(--ease-soft),
+    border-color var(--duration-fast) var(--ease-soft);
+
+  &:hover {
+    color: var(--accent-strong);
+    background: rgba(232, 196, 168, 0.38);
+    border-color: var(--accent-soft);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(186, 131, 80, 0.5);
+    outline-offset: 2px;
+  }
+
+  .lang-switch &[aria-current='page'] {
+    background: linear-gradient(135deg, #7f4f24, #8f5d2b);
+    color: #fff7ed !important;
+    -webkit-text-fill-color: #fff7ed !important;
+    border-color: rgba(132, 82, 44, 0.45);
+    text-shadow: 0 1px 1px rgba(89, 58, 32, 0.32);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.12),
+      var(--elevation-1);
+  }
+
+  :root[data-theme='dark'] .lang-switch &[aria-current='page'] {
+    background: linear-gradient(135deg, #55408b, #6d51ad);
+    color: #f7f3ff !important;
+    -webkit-text-fill-color: #f7f3ff !important;
+    border-color: rgba(210, 190, 244, 0.35);
+    text-shadow: 0 1px 1px rgba(28, 21, 37, 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgba(247, 243, 255, 0.08),
+      var(--elevation-1);
+  }
+
+  @media (max-width: 640px) {
+    min-width: 1.85rem;
+    padding: 0.24rem 0.3rem;
+    font-size: var(--text-2xs);
+  }
+}
+
+/* The active pill paints solid gradient stops, so both endpoints are checkable
+   and both have to clear WCAG AA for the --text-xs label they carry (--text-2xs
+   at 640px and below; both stay below the large-text threshold). Measured
+   against the shipped text colours: light #7f4f24 6.49:1 / #8f5d2b 5.25:1 under
+   #fff7ed, dark #55408b 7.71:1 / #6d51ad 5.60:1 under #f7f3ff. The previous
+   warm pair (#c78f5f/#d8aa80) reached only 1.98:1 at its light end.
+   Regression: e2e/a11y-wcag-audit.spec.ts. */
+@utility lang-link-active {
+  .lang-switch & {
+    background: linear-gradient(135deg, #7f4f24, #8f5d2b);
+    color: #fff7ed !important;
+    -webkit-text-fill-color: #fff7ed !important;
+    border-color: rgba(132, 82, 44, 0.45);
+    text-shadow: 0 1px 1px rgba(89, 58, 32, 0.32);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.12),
+      var(--elevation-1);
+  }
+
+  :root[data-theme='dark'] .lang-switch & {
+    background: linear-gradient(135deg, #55408b, #6d51ad);
+    color: #f7f3ff !important;
+    -webkit-text-fill-color: #f7f3ff !important;
+    border-color: rgba(210, 190, 244, 0.35);
+    text-shadow: 0 1px 1px rgba(28, 21, 37, 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgba(247, 243, 255, 0.08),
+      var(--elevation-1);
+  }
+}
+
+@utility menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.45rem 0.85rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+
+  :root[data-theme='dark'] & {
+    background: rgba(47, 38, 63, 0.86);
+    color: var(--text-primary);
+  }
+}

@@ -249,7 +249,7 @@ func TestParseTrendsArgsRejectsBadInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseTrendsArgs returned error: %v", err)
 	}
-	if opts.email != "owner@example.com" || opts.userID != 7 || opts.tz != "UTC" || !opts.asJSON {
+	if opts.email != "owner@example.com" || opts.userID != 7 || opts.tz != "" || !opts.asJSON {
 		t.Fatalf("unexpected options: %+v", opts)
 	}
 }

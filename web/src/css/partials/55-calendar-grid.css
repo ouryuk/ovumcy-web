@@ -1,0 +1,414 @@
+@utility calendar-cell {
+  display: block;
+  width: 100%;
+  min-height: 5.2rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.9);
+  padding: 0.5rem;
+  text-align: left;
+  overflow: hidden;
+  transition:
+    transform var(--duration-base) var(--ease-soft),
+    box-shadow var(--duration-base) var(--ease-soft);
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--elevation-2);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: rgba(212, 165, 116, 0.95);
+    box-shadow:
+      inset 0 0 0 2px rgba(212, 165, 116, 0.78),
+      0 0 0 2px rgba(255, 255, 255, 0.8);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: rgba(212, 165, 116, 0.95);
+    box-shadow:
+      inset 0 0 0 2px rgba(212, 165, 116, 0.78),
+      0 0 0 2px rgba(255, 255, 255, 0.8);
+  }
+
+  /* The selection ring is the accent ink, which reads deeper than the amber
+     today ring in either theme, so "the day I am looking at" and "today" stay
+     apart without the blue that used to carry it. Only the outer halo is
+     theme-specific. */
+  &.selected {
+    border-color: var(--ink-accent);
+    box-shadow:
+      inset 0 0 0 2px var(--ink-accent),
+      0 0 0 2px rgba(255, 255, 255, 0.84);
+  }
+
+  :root[data-theme='dark'] & {
+    background: rgba(39, 32, 52, 0.92);
+  }
+
+  :root[data-theme='dark'] &:hover {
+    box-shadow: var(--elevation-2);
+  }
+
+  :root[data-theme='dark'] &.selected {
+    box-shadow:
+      inset 0 0 0 2px var(--ink-accent),
+      0 0 0 2px rgba(22, 17, 31, 0.88);
+  }
+
+  /* A phone shows the whole month or it shows nothing useful: at 390px the cell
+     is ~45px wide, so its height is what decides whether six rows fit above the
+     tabbar. The box stays the tap target (≥44px in both directions) and only the
+     visual padding shrinks — the day number keeps its 0.9rem size. */
+  @media (max-width: 640px) {
+    min-height: 3.2rem;
+    padding: 0.3rem 0.25rem;
+    border-radius: var(--radius-control);
+  }
+}
+
+@utility selected {
+  &.calendar-cell {
+    border-color: var(--ink-accent);
+    box-shadow:
+      inset 0 0 0 2px var(--ink-accent),
+      0 0 0 2px rgba(255, 255, 255, 0.84);
+  }
+
+  :root[data-theme='dark'] &.calendar-cell {
+    box-shadow:
+      inset 0 0 0 2px var(--ink-accent),
+      0 0 0 2px rgba(22, 17, 31, 0.88);
+  }
+}
+
+/* A recorded period day is a fact, so it is drawn flat and solid. Texture is
+   the grid's fact-vs-estimate encoding — solid = recorded, hatched = projected
+   bleeding day, graded = the window a period may start in — and it is what
+   carries the distinction when colour alone does not.
+
+   Each state repeats its declarations under :root[data-theme='dark'] even
+   though the token values are already theme-aware: the dark .calendar-cell
+   surface rule is more specific than a bare utility class, so a state without
+   that selector would lose its fill in the dark theme. */
+@utility calendar-cell-period {
+  border-color: var(--cal-line-period);
+  background: var(--cal-fill-period);
+
+  :root[data-theme='dark'] & {
+    border-color: var(--cal-line-period);
+    background: var(--cal-fill-period);
+  }
+}
+
+@utility calendar-cell-predicted {
+  border-color: var(--cal-line-predicted);
+  border-style: dashed;
+  background: var(--cal-fill-predicted);
+
+  :root[data-theme='dark'] & {
+    border-color: var(--cal-line-predicted);
+    background: var(--cal-fill-predicted);
+  }
+}
+
+/* Both at once: a projected bleeding day that also falls inside the fertile
+   window. The grid resolves one fill per cell, so before this state existed the
+   period band simply outranked the window and the window's own days went
+   missing from the month — a real signal hidden to keep the cell readable. The
+   two facts are independent and both hold, so this is a state of its own rather
+   than either fill winning. It replaces the predicted-period fill on exactly
+   the cells where the window overlaps it and changes no other cell. */
+@utility calendar-cell-overlap-period-fertile {
+  border-color: var(--cal-line-overlap-period-fertile);
+  border-style: dashed;
+  background: var(--cal-fill-overlap-period-fertile);
+
+  /* The goal palette has to reach this fill too. It repaints the fertile
+     window amber for avoid_pregnancy and green for trying_to_conceive — the
+     whole point of the family being that the same biology carries opposite
+     advice — so an overlap cell left in the neutral green would tell an
+     avoid_pregnancy owner "go ahead" on days the cells beside it warn about.
+     Both the wash and the fertile hatch move; the projected-period hatch does
+     not, because the band is not the axis the goal inverts. The edge values
+     are used for the whole state: the overlap fill already collapses the edge
+     and peak tiers, and inventing a second grade here would say more than the
+     fill can carry. Each goal names a COMPLETE fill token rather than swapping
+     a stroke colour under the shared one — see the token block for why the
+     shorter form silently paints the neutral hatch.
+
+     The two rules sit ABOVE the dark rule on purpose, exactly as the tier
+     rules below do: at equal specificity the later rule wins, and on a dark
+     card the neutral fill is the readable one. */
+  [data-calendar-view][data-usage-goal='avoid_pregnancy'] & {
+    border-color: rgba(203, 139, 54, 0.78);
+    background: var(--cal-fill-overlap-period-fertile-warning);
+  }
+
+  [data-calendar-view][data-usage-goal='trying_to_conceive'] & {
+    border-color: rgba(103, 154, 101, 0.78);
+    background: var(--cal-fill-overlap-period-fertile-positive);
+  }
+
+  :root[data-theme='dark'] & {
+    border-color: var(--cal-line-overlap-period-fertile);
+    background: var(--cal-fill-overlap-period-fertile);
+  }
+}
+
+/* The same overlap on a day the predicted START window also covers. It carries
+   the overlap fill together with this class — the pairing the fertile tiers
+   already use — so the weave, the goal palette and the dark-theme rules are
+   stated once. Only the border changes, to the dotted stroke that means "start
+   window" everywhere else on the grid; written against the base class so it
+   cannot lose to it on source order. A start-window day inside the fertile
+   window reaches here whether or not the projected band also covers it: the
+   fill stands for a fertile day under a period projection, and on an irregular
+   cycle the window outruns the band by weeks, so anchoring it to the band left
+   exactly those days painted as start-window only — the fertile window missing
+   from the cells this fill exists for. */
+@utility calendar-cell-overlap-start-window {
+  &.calendar-cell-overlap-period-fertile {
+    border-style: dotted;
+  }
+}
+
+/* The days the next period may START on — the range the dashboard prints as
+   "Next period: X — Y". Before wave 3 they carried the same shading as the
+   projected bleeding days, so one visual language stood for two different
+   quantities. The gradient is doing the one job a gradient is allowed to do
+   here: it fades across the window to say the exact day is not known. */
+@utility calendar-cell-start-window {
+  border-color: var(--cal-line-predicted);
+  border-style: dotted;
+  background: var(--cal-fill-start-window);
+
+  :root[data-theme='dark'] & {
+    border-color: var(--cal-line-predicted);
+    background: var(--cal-fill-start-window);
+  }
+}
+
+@utility calendar-cell-pre-fertile {
+  border-style: dashed;
+  border-color: rgba(172, 136, 96, 0.56);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(255, 249, 240, 0.8);
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(148, 126, 181, 0.62);
+    background: rgba(39, 32, 52, 0.92);
+    box-shadow: inset 0 0 0 1px rgba(247, 243, 255, 0.06);
+  }
+}
+
+@utility calendar-cell-fertile {
+  border-color: var(--cal-line-fertile);
+  background: var(--cal-fill-fertile);
+
+  :root[data-theme='dark'] & {
+    border-color: var(--cal-line-fertile);
+    background: var(--cal-fill-fertile);
+  }
+}
+
+/* The two tiers inside the fertile window: the edge days and the peak days
+   around ovulation. A cell always carries the tier class TOGETHER with
+   calendar-cell-fertile (buildCalendarDays composes the pair), and the tier is
+   the more specific statement about the same day, so every tier rule is written
+   against the base class.
+
+   That is a cascade requirement, not a style: a custom utility is emitted
+   wherever its property group falls, so source order settles nothing, and
+   .calendar-cell-fertile's background SHORTHAND resets the background-color a
+   bare .calendar-cell-fertile-edge sets. At equal specificity the shorthand won,
+   which is why the tiers used to render only under the two goal selectors in
+   the light theme, and nowhere at all in the dark one — there the dark base
+   rule was later still and outranked the goal palette too. No rule here
+   depends on where it lands in the bundle any more (specificity in brackets;
+   the two (0,3,0) rows never decide one cell — the goal palette only matches a
+   tier cell, and on a tier cell the dark tier rule below outranks both):
+
+     .calendar-cell-fertile                                (0,1,0)  base fill
+     .calendar-cell-fertile-edge.calendar-cell-fertile     (0,2,0)  tier
+     [data-usage-goal='…'] .calendar-cell-fertile-edge     (0,3,0)  goal palette
+     :root[data-theme='dark'] .calendar-cell-fertile       (0,3,0)  base, dark
+     :root[data-theme='dark'] …-edge.calendar-cell-fertile (0,4,0)  tier, dark
+
+   The goal palette deliberately sits BELOW the dark tier rule rather than
+   above it: its fills are mixed toward white, and a dark card carries light
+   day numbers, so in the dark theme the neutral tier fill is the readable one
+   and has to win. In the light theme no dark rule matches and the goal palette
+   is the most specific thing on the cell.
+
+   The tiers set background-color alone on purpose: the hatch the base paints as
+   background-image stays, and the tier changes the colour under it. */
+@utility calendar-cell-fertile-edge {
+  &.calendar-cell-fertile {
+    border-color: var(--cal-line-fertile-edge);
+    background-color: var(--cal-fill-fertile-edge);
+  }
+
+  :root[data-theme='dark'] &.calendar-cell-fertile {
+    border-color: var(--cal-line-fertile-edge);
+    background-color: var(--cal-fill-fertile-edge);
+  }
+
+  [data-calendar-view][data-usage-goal='avoid_pregnancy'] & {
+    border-color: rgba(203, 139, 54, 0.78);
+    background-color: color-mix(
+      in srgb,
+      var(--fertile-warning-edge) 78%,
+      white 22%
+    );
+  }
+
+  [data-calendar-view][data-usage-goal='trying_to_conceive'] & {
+    border-color: rgba(103, 154, 101, 0.78);
+    background-color: color-mix(
+      in srgb,
+      var(--fertile-positive-edge) 78%,
+      white 22%
+    );
+  }
+}
+
+@utility calendar-cell-fertile-peak {
+  &.calendar-cell-fertile {
+    border-color: var(--cal-line-fertile-peak);
+    background-color: var(--cal-fill-fertile-peak);
+  }
+
+  :root[data-theme='dark'] &.calendar-cell-fertile {
+    border-color: var(--cal-line-fertile-peak);
+    background-color: var(--cal-fill-fertile-peak);
+  }
+
+  [data-calendar-view][data-usage-goal='avoid_pregnancy'] & {
+    border-color: rgba(196, 116, 33, 0.82);
+    background-color: color-mix(
+      in srgb,
+      var(--fertile-warning-peak) 82%,
+      white 18%
+    );
+  }
+
+  [data-calendar-view][data-usage-goal='trying_to_conceive'] & {
+    border-color: rgba(63, 133, 71, 0.82);
+    background-color: color-mix(
+      in srgb,
+      var(--fertile-positive-peak) 82%,
+      white 18%
+    );
+  }
+}
+
+@utility calendar-cell-ovulation-tentative {
+  border-style: dashed;
+  border-color: rgba(149, 149, 149, 0.78);
+  background: rgba(216, 216, 216, 0.14);
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(170, 170, 170, 0.72);
+    background: rgba(121, 121, 121, 0.18);
+  }
+}
+
+@utility calendar-cell-out {
+  opacity: 0.55;
+}
+
+@utility calendar-cell-today {
+  border-color: rgb(var(--cal-today) / 0.95);
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--cal-today) / 0.86),
+    0 0 0 2px rgba(255, 255, 255, 0.8);
+
+  @media (max-width: 640px) {
+    & .calendar-today-pill {
+      display: none;
+    }
+  }
+}
+
+@utility calendar-cell-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-width: 0;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+}
+
+@utility calendar-today-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  background: rgba(212, 165, 116, 0.22);
+  color: #7f5630;
+  padding: 0.1rem 0.34rem;
+  font-size: var(--text-3xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  line-height: 1.05;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  :root[data-theme='dark'] & {
+    background: rgba(216, 176, 98, 0.25);
+    color: #ffe0b0;
+  }
+
+  /* No font-size here: --text-3xs is the base step already, so restating it
+     was a no-op. Mobile compacts the box (padding, leading), never the type. */
+  @media (max-width: 640px) {
+    display: inline-flex;
+    padding: 0 0.14rem;
+    line-height: 1;
+    max-width: 100%;
+
+    .calendar-cell-today & {
+      display: none;
+    }
+  }
+}
+
+@utility calendar-day-number {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+
+  /* Leading, never the font size: the day number stays 0.9rem on a phone. */
+  @media (max-width: 640px) {
+    line-height: 1.1;
+  }
+}
+
+@utility calendar-day-out {
+  color: var(--text-muted);
+}
+
+/* calendar-tag and its five colour variants are gone with the view-model field
+   that composed them: the calendar paints a day from calendar-cell-*, and the
+   textual badge they styled has not been rendered for some time. The two
+   calendar-tag-label-* utilities below and at the bottom of this file are NOT
+   part of that set — they are the today pill's responsive label pair, they
+   declare only `display`, and they compose with nothing. */
+
+@utility calendar-tag-label-short {
+  display: none;
+
+  @media (max-width: 640px) {
+    display: inline;
+  }
+}

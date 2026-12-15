@@ -201,7 +201,7 @@ func TestLoginServiceRequiresTOTPWhenVerifiableEvenWithATOTPVerifierWired(t *tes
 //
 // It is not a downgrade of session security: the reset still bumps
 // AuthSessionVersion in the same atomic update that writes the new password
-// hash (internal/db/user_repository.go), so every session predating it dies.
+// hash (internal/db/user_repository_credentials.go), so every session predating it dies.
 //
 // Both halves of the assertion matter — RequiresPasswordReset alone would still
 // pass if the service started returning both flags at once, which the callers

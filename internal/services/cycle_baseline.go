@@ -16,18 +16,25 @@ func ApplyUserCycleBaseline(user *models.User, logs []models.DailyLog, stats Cyc
 
 	today := DateAtLocation(now.In(location), location)
 	latestExplicitCycleStart := latestExplicitCycleStartBeforeOrOn(logs, today, location)
-	cycleLength, periodLength, lutealPhase := resolveUserCycleLengths(user)
-	inferredLutealPhase, inferred := InferUserLutealPhase(logs, location)
-	if inferred {
-		lutealPhase = inferredLutealPhase
-	}
+	cycleLength, periodLength := resolveUserCycleLengths(user)
+	// The luteal phase the projection consumes: the owner's own measured
+	// length across their completed cycles when the logs carry one, the length
+	// inferred from their logged signals otherwise, and the model constant
+	// (or the stored cache of an earlier inference) when neither does.
+	// resolveEffectiveLutealPhase owns that order, so no surface can resolve
+	// the phase its own way.
+	effective := resolveEffectiveLutealPhase(user, logs, stats, now, location)
+	lutealPhase := effective.Days
 	hasObservedCycleLengths := len(CycleLengths(logs)) >= 1
 	applyObservedBaseline(&stats, user, latestExplicitCycleStart, cycleLength, periodLength, hasObservedCycleLengths, today, location)
 	projected := applyProjectedBaseline(&stats, cycleLength, lutealPhase, location)
-	// The inference can succeed (ObservedCycleStarts accepts unflagged period
+	// The resolution can succeed (ObservedCycleStarts accepts unflagged period
 	// clusters) while the baseline finds no anchor to project from; then
-	// stats.LutealPhase still holds BuildCycleStats's value, not the inferred one.
-	stats.LutealPhasePersonalised = inferred && projected
+	// stats.LutealPhase still holds BuildCycleStats's value, not the resolved
+	// one.
+	stats.LutealPhasePersonalised = effective.Source != LutealPhaseSourceDefault && projected
+	stats.LutealPhaseSource = effective.Source
+	stats.LutealPhaseMeasuredCycles = effective.MeasuredCycles
 
 	stats.CurrentCycleDay = baselineCurrentCycleDay(stats.LastPeriodStart, today)
 	stats.CurrentPhase = DetectCurrentPhase(stats, logs, today, location)
@@ -35,7 +42,13 @@ func ApplyUserCycleBaseline(user *models.User, logs []models.DailyLog, stats Cyc
 	return stats
 }
 
-func resolveUserCycleLengths(user *models.User) (int, int, int) {
+// resolveUserCycleLengths reads the owner's CONFIGURED cycle and period
+// lengths. The configured luteal phase is not read here: the phase the
+// projection consumes is resolved by resolveEffectiveLutealPhase
+// (luteal_phase_effective.go), which weighs the owner's own measured cycles
+// and their logged signals before the stored column, so the configured value
+// is only ever the last fallback.
+func resolveUserCycleLengths(user *models.User) (int, int) {
 	cycleLength := 0
 	if IsValidOnboardingCycleLength(user.CycleLength) {
 		cycleLength = user.CycleLength
@@ -49,7 +62,7 @@ func resolveUserCycleLengths(user *models.User) (int, int, int) {
 		periodLength = models.DefaultPeriodLength
 	}
 
-	return cycleLength, periodLength, ResolveLutealPhase(user.LutealPhase)
+	return cycleLength, periodLength
 }
 
 func applyObservedBaseline(stats *CycleStats, user *models.User, latestExplicitCycleStart time.Time, cycleLength int, periodLength int, hasObservedCycleLengths bool, today time.Time, location *time.Location) {

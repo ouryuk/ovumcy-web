@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -103,6 +102,9 @@ type predictCycleBasis struct {
 	PredictedPeriodLength   int     `json:"predicted_period_length"`
 	LutealPhase             int     `json:"luteal_phase"`
 	LutealPhasePersonalised bool    `json:"luteal_phase_personalised"`
+
+	LutealPhaseSource         string `json:"luteal_phase_source"`
+	LutealPhaseMeasuredCycles int    `json:"luteal_phase_measured_cycles"`
 }
 
 // RunPredictCommand is the operator entry point for `ovumcy predict`: a
@@ -124,7 +126,7 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 		return err
 	}
 
-	database, err := db.OpenDatabase(databaseConfig)
+	database, err := db.OpenDatabaseReadOnly(databaseConfig)
 	if err != nil {
 		return fmt.Errorf("database init failed: %w", err)
 	}
@@ -164,17 +166,14 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 		return fmt.Errorf("predict daily logs: %w", err)
 	}
 
-	location, err := time.LoadLocation(opts.tz)
-	if err != nil {
-		return errors.New(predictUsage)
-	}
+	tz, location := reportTimezone(opts.tz, user.Timezone)
 	now := predictNow()
 
 	// Package-level, not a method: the derivation consults no repositories,
 	// so the CLI cannot drift from what the dashboard shows for the same
 	// account at the same instant.
 	stats := services.BuildCycleStatsFromLogs(&user, logs, now, location)
-	document := buildPredictDocument(summary, opts.tz, now, stats)
+	document := buildPredictDocument(summary, tz, now, stats)
 
 	if output == nil {
 		output = os.Stdout
@@ -184,21 +183,18 @@ func runPredictCommand(databaseConfig db.Config, args []string, output io.Writer
 		if err != nil {
 			return fmt.Errorf("render predict: %w", err)
 		}
-		payload = append(payload, '\n')
-		_, _ = output.Write(payload)
-		return nil
+		return writeReport(output, append(payload, '\n'))
 	}
-	_, _ = io.WriteString(output, renderPredictTable(document))
-	return nil
+	return writeReport(output, []byte(renderPredictTable(document)))
 }
 
 // parsePredictArgs parses `predict <email> [--id <id>] [--tz <IANA name>]
 // [--json]`. Flags accept both `--flag value` and `--flag=value`; an --id
-// with no email is accepted as in `export`; --tz defaults to UTC and must
-// resolve to a location time.LoadLocation accepts; a second positional, an
+// with no email is accepted as in `export`; --tz defaults to the
+// owner's stored timezone (else UTC) and must resolve to a location time.LoadLocation accepts; a second positional, an
 // unknown flag or a bad --tz returns predictUsage.
 func parsePredictArgs(args []string) (predictOptions, error) {
-	opts := predictOptions{tz: "UTC"}
+	opts := predictOptions{}
 	for index := 0; index < len(args); index++ {
 		arg := strings.TrimSpace(args[index])
 		if arg == "" {
@@ -236,11 +232,11 @@ func parsePredictArgs(args []string) (predictOptions, error) {
 
 		switch name {
 		case "id":
-			parsed, err := strconv.ParseUint(value, 10, 64)
-			if err != nil {
+			parsed, ok := parseReportID(value)
+			if !ok {
 				return predictOptions{}, errors.New(predictUsage)
 			}
-			opts.userID = uint(parsed)
+			opts.userID = parsed
 		case "tz":
 			if _, err := time.LoadLocation(value); err != nil {
 				return predictOptions{}, errors.New(predictUsage)
@@ -320,13 +316,15 @@ func buildPredictDocument(user models.OperatorUserSummary, timezone string, now 
 		FertilityWindowEnd:   predictDate(stats.FertilityWindowEnd),
 		OvulationExact:       stats.OvulationExact,
 		CycleBasis: predictCycleBasis{
-			CompletedCycles:         stats.CompletedCycleCount,
-			AverageCycleLength:      stats.AverageCycleLength,
-			MedianCycleLength:       stats.MedianCycleLength,
-			PredictedCycleLength:    predictedCycleLengthBasis(stats),
-			PredictedPeriodLength:   predictedPeriodLengthBasis(stats),
-			LutealPhase:             stats.LutealPhase,
-			LutealPhasePersonalised: stats.LutealPhasePersonalised,
+			CompletedCycles:           stats.CompletedCycleCount,
+			AverageCycleLength:        stats.AverageCycleLength,
+			MedianCycleLength:         stats.MedianCycleLength,
+			PredictedCycleLength:      predictedCycleLengthBasis(stats),
+			PredictedPeriodLength:     predictedPeriodLengthBasis(stats),
+			LutealPhase:               stats.LutealPhase,
+			LutealPhasePersonalised:   stats.LutealPhasePersonalised,
+			LutealPhaseSource:         stats.LutealPhaseSource,
+			LutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 		},
 		Disclaimer: predictDisclaimer,
 	}
@@ -349,8 +347,13 @@ func renderPredictTable(document PredictDocument) string {
 	}
 	fmt.Fprintf(&builder, "cycle day %d, phase %s, fertility %s\n", document.CurrentCycleDay, document.CurrentPhase, document.CurrentFertility)
 	basis := document.CycleBasis
-	fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd\n",
-		basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase)
+	if basis.LutealPhaseSource != "" {
+		fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd (%s across %d cycles)\n",
+			basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase, basis.LutealPhaseSource, basis.LutealPhaseMeasuredCycles)
+	} else {
+		fmt.Fprintf(&builder, "basis: %d completed cycles, median %dd, predicted cycle %dd, predicted period %dd, luteal %dd\n",
+			basis.CompletedCycles, basis.MedianCycleLength, basis.PredictedCycleLength, basis.PredictedPeriodLength, basis.LutealPhase)
+	}
 	fmt.Fprintf(&builder, "last period start: %s\n", document.LastPeriodStart)
 	if document.NextPeriodStart == "" {
 		builder.WriteString("projection: not predictable (irregular or too few cycles)\n")

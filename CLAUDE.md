@@ -51,8 +51,9 @@ npm run e2e:cross-browser
 Ships as a signed container: `ghcr.io/ovumcy/ovumcy-web`. Images are Cosign-signed (keyless
 via GH Actions OIDC) with SLSA provenance and an SBOM. Local `docker-compose.yml` included.
 
-Runs on the homelab; sends reminders via the ntfy topic `ovumcy`. The reminder webhook URL is
-stored encrypted in the DB and is lost if `SECRET_KEY` is rotated.
+Runs on the homelab; sends reminders via the ntfy topic `ovumcy`. The reminder webhook URL
+(and each account's TOTP secret) is stored encrypted in the DB; `ovumcy rotate-secret` carries
+both across a `SECRET_KEY` rotation — without it they are lost.
 
 ## Docs
 

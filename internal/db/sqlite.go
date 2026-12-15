@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -9,6 +10,18 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
+
+// openSQLiteReadOnlyConnection opens an existing database with mode=ro. The
+// `file:` URI form is what makes SQLite honor the mode parameter.
+func openSQLiteReadOnlyConnection(dbPath string) (*gorm.DB, error) {
+	escaped := (&url.URL{Path: filepath.ToSlash(dbPath)}).EscapedPath()
+	dsn := fmt.Sprintf("file:%s?mode=ro&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", escaped)
+	database, err := gorm.Open(sqlite.Open(dsn), newGORMConfig(os.Stdout))
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite read-only: %w", err)
+	}
+	return database, nil
+}
 
 func openSQLiteConnection(dbPath string) (*gorm.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o750); err != nil {

@@ -26,7 +26,7 @@ Self-hosted cycle-tracking web app: Go 1.27.5 backend (Fiber v3, GORM with Postg
 - `e2e/` — Playwright specs
 
 ## Deployment
-Ships as a signed container `ghcr.io/ovumcy/ovumcy-web`: Cosign-signed (keyless via GH Actions OIDC) with SLSA provenance and an SBOM; local `docker-compose.yml` included. Runs on the homelab and sends reminders via the ntfy topic `ovumcy`. The reminder webhook URL is stored encrypted in the DB and is lost if `SECRET_KEY` is rotated.
+Ships as a signed container `ghcr.io/ovumcy/ovumcy-web`: Cosign-signed (keyless via GH Actions OIDC) with SLSA provenance and an SBOM; local `docker-compose.yml` included. Runs on the homelab and sends reminders via the ntfy topic `ovumcy`. The reminder webhook URL (and each account's TOTP secret) is stored encrypted in the DB; `ovumcy rotate-secret` carries both across a `SECRET_KEY` rotation — without it they are lost.
 
 ## Compaction Guidance
 Preserve across `/compact`:

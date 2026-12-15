@@ -55,14 +55,16 @@ type DashboardCycleContext struct {
 	// keep gating on DisplayOvulationNeedsData: the ring is projection
 	// arithmetic, and the banner counts down to a day still ahead, neither of
 	// which a past confirmation answers.
-	DisplayOvulationConfirmed  bool
-	DisplayOvulationExact      bool
-	DisplayOvulationImpossible bool
-	NextPeriodEstimatePaused   bool
-	AwaitingFirstCycle         bool
-	FertilitySuppressed        bool
-	NextPeriodInPast           bool
-	OvulationInPast            bool
+	DisplayOvulationConfirmed        bool
+	DisplayOvulationExact            bool
+	DisplayOvulationImpossible       bool
+	NextPeriodEstimatePaused         bool
+	AwaitingFirstCycle               bool
+	FertilitySuppressed              bool
+	NextPeriodInPast                 bool
+	OvulationInPast                  bool
+	DisplayLutealPhaseSource         string
+	DisplayLutealPhaseMeasuredCycles int
 }
 
 type dashboardPredictionDisplay struct {
@@ -451,31 +453,33 @@ func BuildDashboardCycleContext(user *models.User, logs []models.DailyLog, stats
 	display := buildDashboardPredictionDisplay(user, logs, stats, today, location)
 
 	return DashboardCycleContext{
-		CycleDayReference:           cycleDayReference,
-		CycleDayWarning:             cycleDayWarning,
-		LateCycle:                   BuildLateCycleNotice(user, stats, cycleDayWarning),
-		CycleDataStale:              cycleDataStale,
-		PredictionDisabled:          false,
-		DisplayNextPeriodStart:      display.nextPeriodStart,
-		DisplayNextPeriodEnd:        display.nextPeriodEnd,
-		DisplayNextPeriodRangeStart: display.nextPeriodRangeStart,
-		DisplayNextPeriodRangeEnd:   display.nextPeriodRangeEnd,
-		DisplayNextPeriodUseRange:   display.nextPeriodUseRange,
-		DisplayNextPeriodPrompt:     display.nextPeriodPrompt,
-		DisplayNextPeriodNeedsData:  display.nextPeriodNeedsData,
-		DisplayOvulationDate:        display.ovulationDate,
-		DisplayOvulationRangeStart:  display.ovulationRangeStart,
-		DisplayOvulationRangeEnd:    display.ovulationRangeEnd,
-		DisplayOvulationUseRange:    display.ovulationUseRange,
-		DisplayOvulationNeedsData:   display.ovulationNeedsData,
-		DisplayOvulationConfirmed:   display.ovulationConfirmed,
-		DisplayOvulationExact:       display.ovulationExact,
-		DisplayOvulationImpossible:  display.ovulationImpossible,
-		NextPeriodEstimatePaused:    display.estimatePaused,
-		AwaitingFirstCycle:          awaitingFirstCycle,
-		FertilitySuppressed:         fertilitySuppressed,
-		NextPeriodInPast:            dashboardNextPeriodInPast(display, today),
-		OvulationInPast:             dashboardOvulationInPast(display, today),
+		CycleDayReference:                cycleDayReference,
+		CycleDayWarning:                  cycleDayWarning,
+		LateCycle:                        BuildLateCycleNotice(user, stats, cycleDayWarning),
+		CycleDataStale:                   cycleDataStale,
+		PredictionDisabled:               false,
+		DisplayNextPeriodStart:           display.nextPeriodStart,
+		DisplayNextPeriodEnd:             display.nextPeriodEnd,
+		DisplayNextPeriodRangeStart:      display.nextPeriodRangeStart,
+		DisplayNextPeriodRangeEnd:        display.nextPeriodRangeEnd,
+		DisplayNextPeriodUseRange:        display.nextPeriodUseRange,
+		DisplayNextPeriodPrompt:          display.nextPeriodPrompt,
+		DisplayNextPeriodNeedsData:       display.nextPeriodNeedsData,
+		DisplayOvulationDate:             display.ovulationDate,
+		DisplayOvulationRangeStart:       display.ovulationRangeStart,
+		DisplayOvulationRangeEnd:         display.ovulationRangeEnd,
+		DisplayOvulationUseRange:         display.ovulationUseRange,
+		DisplayOvulationNeedsData:        display.ovulationNeedsData,
+		DisplayOvulationConfirmed:        display.ovulationConfirmed,
+		DisplayOvulationExact:            display.ovulationExact,
+		DisplayOvulationImpossible:       display.ovulationImpossible,
+		NextPeriodEstimatePaused:         display.estimatePaused,
+		AwaitingFirstCycle:               awaitingFirstCycle,
+		FertilitySuppressed:              fertilitySuppressed,
+		NextPeriodInPast:                 dashboardNextPeriodInPast(display, today),
+		OvulationInPast:                  dashboardOvulationInPast(display, today),
+		DisplayLutealPhaseSource:         stats.LutealPhaseSource,
+		DisplayLutealPhaseMeasuredCycles: stats.LutealPhaseMeasuredCycles,
 	}
 }
 

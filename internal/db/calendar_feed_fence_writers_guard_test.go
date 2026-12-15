@@ -66,22 +66,25 @@ var advanceBeforeTheWrite = map[string]bool{
 // The set is derived from the file rather than re-listed: a hand-written mirror
 // of the writers would agree with itself while a new writer went unguarded.
 func TestEveryCalendarFeedWriterAdvancesTheRestoreFence(t *testing.T) {
-	const path = "user_repository.go"
 
-	source, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
 	fileSet := token.NewFileSet()
-	parsed, err := parser.ParseFile(fileSet, path, source, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse %s: %v", path, err)
+	var declarations []ast.Decl
+	for _, path := range userRepositorySources(t) {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		parsed, err := parser.ParseFile(fileSet, path, source, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		declarations = append(declarations, parsed.Decls...)
 	}
 
 	writers := map[string]bool{}
 	advances := map[string]bool{}
 	advancesFirst := map[string]bool{}
-	for _, declaration := range parsed.Decls {
+	for _, declaration := range declarations {
 		function, ok := declaration.(*ast.FuncDecl)
 		if !ok || function.Body == nil {
 			continue

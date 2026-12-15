@@ -31,18 +31,37 @@ type CycleStats struct {
 	FertilityWindowEnd   time.Time `json:"fertility_window_end"`
 	PregnancyPaused      bool      `json:"pregnancy_paused"`
 
-	// LutealPhasePersonalised reports whether LutealPhase holds the value
-	// InferUserLutealPhase refined from the owner's own logs, rather than the
-	// defaultLutealPhaseDays model constant. It says nothing about OvulationExact
+	// LutealPhasePersonalised reports whether LutealPhase holds a value
+	// derived from the owner's own logs — the length measured across their
+	// completed cycles, or the length inferred from their logged signals —
+	// rather than the defaultLutealPhaseDays model constant. It says nothing
+	// about OvulationExact
 	// (a personalised value can still get clamped, and the 14-day default can
 	// still fit a cycle without a clamp) and nothing about ovulation_confirmed
 	// (a BBT shift confirms a day independently of where the luteal phase came
 	// from). ApplyUserCycleBaseline is the only writer and sets it only when the
-	// inferred value actually landed in LutealPhase — a successful inference with
-	// no cycle anchor to project from leaves both this flag and LutealPhase as
+	// resolved value actually landed in LutealPhase — a successful resolution
+	// with no cycle anchor to project from leaves both this flag and LutealPhase as
 	// BuildCycleStats left them. BuildCycleStats never writes anything but the
 	// default (or nothing at all) into LutealPhase, so it leaves this false.
 	LutealPhasePersonalised bool `json:"luteal_phase_personalised"`
+
+	// LutealPhaseSource names WHERE LutealPhase came from: the owner's own
+	// measured cycles, the owner's logged signals, or the model constant. It
+	// is the finer answer LutealPhasePersonalised cannot give — the two
+	// personalisation sources are different derivations over different
+	// samples, and a consumer that reports the luteal phase to the owner has
+	// to say which one it is reporting.
+	//
+	// ApplyUserCycleBaseline is the only writer. It stays empty on a
+	// CycleStats no baseline pass has touched (BuildCycleStats alone), the
+	// same state LutealPhasePersonalised leaves itself in.
+	LutealPhaseSource string `json:"luteal_phase_source"`
+
+	// LutealPhaseMeasuredCycles counts the completed cycles the measured
+	// luteal phase covers. It is zero unless LutealPhaseSource is
+	// LutealPhaseSourceMeasured.
+	LutealPhaseMeasuredCycles int `json:"luteal_phase_measured_cycles"`
 }
 
 type detectedCycle struct {

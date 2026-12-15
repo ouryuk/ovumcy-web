@@ -1,5 +1,5 @@
 // HIGH gap #2 from the JS coverage audit: the htmx:responseError handler
-// installed by web/src/js/app/30-feedback-htmx.js used to assign the raw
+// installed by web/src/js/app/31-day-save-htmx.js used to assign the raw
 // response body via `target.innerHTML = responseText` (the Sprint 3 #9
 // finding). The handler now parses the fragment with DOMParser and rebuilds
 // the status-error block with `document.createElement` + `textContent` so

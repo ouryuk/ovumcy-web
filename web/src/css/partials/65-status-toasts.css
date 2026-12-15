@@ -1,0 +1,220 @@
+@utility stats-legend-dot-actual {
+  background: var(--chart-dot, #b9753e);
+}
+
+@utility stats-legend-baseline-line {
+  border-color: var(--chart-baseline, #9f8a75);
+}
+
+@utility phase-symptom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@utility export-link-disabled {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+@utility export-calendar-day-button {
+  padding: 0.35rem 0;
+}
+
+@utility export-calendar-day-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@utility status-ok {
+  border-radius: var(--radius-control);
+  padding: 0.55rem 0.72rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: 1px solid rgba(114, 161, 131, 0.45);
+  background: rgba(184, 212, 193, 0.32);
+  color: #4d6e57;
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(132, 189, 154, 0.52);
+    background: rgba(79, 129, 101, 0.35);
+    color: #d8f4e2;
+  }
+}
+
+@utility status-error {
+  border-radius: var(--radius-control);
+  padding: 0.55rem 0.72rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: 1px solid rgba(199, 117, 109, 0.45);
+  background: rgba(199, 117, 109, 0.16);
+  color: #8d4b45;
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(215, 119, 119, 0.5);
+    background: rgba(128, 59, 59, 0.42);
+    color: #ffd7d4;
+  }
+}
+
+/* A save that did not reach the server is a transport event, not a health
+   finding — a self-hosted instance is routinely unreachable while the owner is
+   off the home network. This surface therefore reuses the neutral panel tokens
+   instead of the red status-error palette, so an offline save cannot read as a
+   medical alarm. Text: --text-primary on --surface-tint measures 8.0:1 (light,
+   #5a4a3a on the near-white composite) and well above that on the dark
+   composite; the retry control uses --accent-strong on --bg-card, 5.3:1 light
+   and 8.9:1 dark. */
+@utility status-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-control);
+  padding: 0.55rem 0.72rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-tint);
+  color: var(--text-primary);
+}
+
+@utility status-notice-message {
+  flex: 1 1 12rem;
+}
+
+@utility status-notice-action {
+  flex: 0 0 auto;
+  min-height: 2.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-soft);
+  background: var(--bg-card);
+  padding: 0.25rem 0.85rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent-strong);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-elevated);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(169, 137, 231, 0.58);
+    outline-offset: 2px;
+  }
+}
+
+@utility warning-amber {
+  color: #8b5a1c;
+  font-weight: 600;
+}
+
+@utility status-transient {
+  animation: none;
+}
+
+@utility toast-stack {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 22rem;
+
+  @media (max-width: 640px) {
+    left: 1rem;
+    right: 1rem;
+    max-width: none;
+  }
+}
+
+@utility toast-exit {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--duration-base) var(--ease-soft),
+    transform var(--duration-base) var(--ease-soft);
+}
+
+@utility toast-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+@utility toast-message-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@utility toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  flex: 0 0 1rem;
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+@utility toast-icon-error {
+  font-size: var(--text-sm);
+}
+
+@utility toast-message {
+  display: block;
+  min-width: 0;
+}
+
+@utility toast-close {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.35);
+  color: inherit;
+  font-size: var(--text-sm);
+  line-height: 1;
+  opacity: 0.92;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.58);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(90, 74, 58, 0.35);
+    outline-offset: 1px;
+  }
+
+  :root[data-theme='dark'] & {
+    background: rgba(37, 31, 49, 0.5);
+  }
+
+  :root[data-theme='dark'] &:hover {
+    background: rgba(62, 49, 84, 0.72);
+  }
+}
+
+@utility clipboard-helper {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}

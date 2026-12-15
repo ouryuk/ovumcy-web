@@ -58,6 +58,11 @@ var currentPathQueryShapes = map[string]func(string) bool{
 	// (see isCalendarDayQueryShape).
 	"day":      isCalendarDayQueryShape,
 	"selected": isCalendarDayQueryShape,
+	// ShowVisitSummary -> ParseExportRange -> ParseDayDate: the same
+	// "2006-01-02" layout, so a ranged summary keeps its bounds in the
+	// page address the privacy back link carries.
+	"from": isCalendarDayQueryShape,
+	"to":   isCalendarDayQueryShape,
 	// ParseBoolLike: a closed set of truthy spellings.
 	"edit": isBoolLikeQueryShape,
 	// ResolveOnboardingStep: Atoi then clamped to 1..2.

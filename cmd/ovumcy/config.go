@@ -379,22 +379,35 @@ func mustLoadLocation(name string) *time.Location {
 }
 
 func resolveSecretKey() (string, error) {
-	secret, err := resolveSecretFromEnvOrFile("SECRET_KEY", "SECRET_KEY_FILE", maxSecretKeyFileBytes)
+	return resolveSecretKeyFrom("SECRET_KEY", "SECRET_KEY_FILE")
+}
+
+// resolveSecretKeyFrom resolves an application secret the way resolveSecretKey
+// resolves SECRET_KEY: from envVar, or from the file fileEnvVar names when
+// envVar is empty (same bounded read, same trim, same precedence), followed by
+// the same placeholder and minimum-length checks — with the variable's own
+// name in every error, so `ovumcy rotate-secret` can hold the outgoing
+// OLD_SECRET_KEY to exactly the standard the incoming one must meet. A
+// weaker check for the old key would let a rotation be keyed by a value the
+// server would have refused to boot on, which is not a key any instance ran
+// with. The resolved value never appears in an error or log line.
+func resolveSecretKeyFrom(envVar string, fileEnvVar string) (string, error) {
+	secret, err := resolveSecretFromEnvOrFile(envVar, fileEnvVar, maxSecretKeyFileBytes)
 	if err != nil {
 		return "", err
 	}
 
 	if secret == "" {
-		return "", fmt.Errorf("SECRET_KEY is required")
+		return "", fmt.Errorf("%s is required", envVar)
 	}
 
 	lower := strings.ToLower(secret)
 	switch lower {
 	case "change_me_in_production", "replace_with_at_least_32_random_characters", "replace_me", "changeme":
-		return "", fmt.Errorf("SECRET_KEY cannot use placeholder value %q", secret)
+		return "", fmt.Errorf("%s cannot use placeholder value %q", envVar, secret)
 	}
 	if len(secret) < 32 {
-		return "", fmt.Errorf("SECRET_KEY must be at least 32 characters")
+		return "", fmt.Errorf("%s must be at least 32 characters", envVar)
 	}
 	return secret, nil
 }

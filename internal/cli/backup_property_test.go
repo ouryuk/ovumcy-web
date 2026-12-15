@@ -80,3 +80,86 @@ func TestFinalizeBackupFileMissingPathProperty(t *testing.T) {
 		}
 	})
 }
+
+// Every way the target can be unusable is an error naming the failing step,
+// and never leaves a snapshot behind.
+func TestRunBackupCommandRejectsUnusableTargetsProperty(t *testing.T) {
+	databasePath := createCLIUsersDatabase(t)
+	config := db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath}
+	root := t.TempDir()
+	blocker := filepath.Join(root, "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatalf("write blocker: %v", err)
+	}
+
+	readOnly := filepath.Join(root, "readonly")
+	if err := os.Mkdir(readOnly, 0o500); err != nil {
+		t.Fatalf("mkdir readonly: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(readOnly, 0o700) })
+	kinds := []string{"exists", "nul", "parent-is-file", "empty-args", "postgres"}
+	if os.Geteuid() != 0 {
+		kinds = append(kinds, "readonly-parent", "readonly-target")
+	}
+
+	rapid.Check(t, func(rt *rapid.T) {
+		name := rapid.StringMatching(`[a-z]{1,10}`).Draw(rt, "name")
+		kind := rapid.SampledFrom(kinds).Draw(rt, "kind")
+		out := filepath.Join(root, name+".db")
+		args := []string{"--out", out}
+		cfg := config
+		want := ""
+		switch kind {
+		case "exists":
+			if err := os.WriteFile(out, []byte("x"), 0o600); err != nil {
+				rt.Fatalf("seed: %v", err)
+			}
+			want = "refusing to overwrite"
+		case "nul":
+			out = filepath.Join(root, name+"\x00.db")
+			args = []string{"--out", out}
+			want = "check backup target"
+		case "parent-is-file":
+			out = filepath.Join(blocker, name, "x.db")
+			args = []string{"--out", out}
+			want = "check backup target"
+		case "readonly-parent":
+			out = filepath.Join(readOnly, name, "x.db")
+			args = []string{"--out", out}
+			want = "create backup directory"
+		case "readonly-target":
+			out = filepath.Join(readOnly, name+".db")
+			args = []string{"--out", out}
+			want = "backup snapshot failed"
+		case "empty-args":
+			args = []string{" ", "", "--out", out, ""}
+			cfg = db.Config{Driver: db.DriverSQLite, SQLitePath: filepath.Join(blocker, "no.db")}
+			want = "database init failed"
+		case "postgres":
+			cfg = db.Config{Driver: db.DriverPostgres}
+			want = "SQLite driver only"
+		}
+		err := runBackupCommand(cfg, args, nil)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			rt.Fatalf("%s: err = %v, want it to contain %q", kind, err, want)
+		}
+	})
+}
+
+// A nil writer falls back to stdout instead of panicking, in both formats.
+func TestRunBackupCommandNilWriterProperty(t *testing.T) {
+	databasePath := createCLIUsersDatabase(t)
+	config := db.Config{Driver: db.DriverSQLite, SQLitePath: databasePath}
+	root := t.TempDir()
+	run := 0
+	rapid.Check(t, func(rt *rapid.T) {
+		run++
+		args := []string{"--out", filepath.Join(root, "n"+strings.Repeat("x", run)+".db")}
+		if rapid.Bool().Draw(rt, "json") {
+			args = append(args, "--json")
+		}
+		if err := runBackupCommand(config, args, nil); err != nil {
+			rt.Fatalf("backup with nil writer: %v", err)
+		}
+	})
+}

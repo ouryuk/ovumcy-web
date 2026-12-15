@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ovumcy/ovumcy-web/internal/db"
+	"pgregory.net/rapid"
 )
 
 // `backup` dispatches exactly like `export`: the database config resolved the
@@ -38,4 +39,19 @@ func TestBackupCommandRequiresItsHandler(t *testing.T) {
 	if !handled || err == nil || !strings.Contains(err.Error(), "backup handler is required") {
 		t.Fatalf("expected a missing-handler error, got (%t, %v)", handled, err)
 	}
+}
+
+// Any unsupported DB_DRIVER is a handled error and never reaches the handler.
+func TestBackupCommandRejectsAnyInvalidDatabaseConfigProperty(t *testing.T) {
+	setValidBootEnv(t)
+	rapid.Check(t, func(rt *rapid.T) {
+		t.Setenv("DB_DRIVER", "bogus"+rapid.StringMatching(`[a-z]{0,8}`).Draw(rt, "suffix"))
+		called := false
+		handled, err := tryRunCLICommandWithHandlers([]string{"backup", "--out", "snap.db"}, cliCommandHandlers{
+			runBackup: func(db.Config, []string) error { called = true; return nil },
+		})
+		if !handled || err == nil || called {
+			rt.Fatalf("expected a handled config error without a handler call, got (%t, %v, called=%t)", handled, err, called)
+		}
+	})
 }

@@ -770,6 +770,8 @@ components:
         - last_period_length
         - luteal_phase
         - luteal_phase_personalised
+        - luteal_phase_source
+        - luteal_phase_measured_cycles
         - last_period_start
         - next_period_start
         - ovulation_date
@@ -849,6 +851,24 @@ components:
             yet support an inference, not that a personalised value was tried
             and found wrong. Always false when `suppression.fertility` is
             true.
+        luteal_phase_source:
+          type: string
+          enum: [measured, inferred, default]
+          description: >-
+            WHERE the luteal phase came from. `measured` means the owner's own
+            completed cycles measured the length (the same cycles the stats
+            page's luteal-length statement reports, for at least three measured
+            cycles). `inferred` means the length was derived from the owner's
+            logged BBT shifts or cervical-mucus peaks. `default` means the
+            14-day model constant or the stored cache of an earlier inference.
+            The three sources are different derivations over different samples;
+            a consumer that reports the luteal phase to the owner has to say
+            which one it is reporting.
+        luteal_phase_measured_cycles:
+          type: integer
+          description: >-
+            The number of completed cycles the measured luteal phase covers.
+            Zero unless `luteal_phase_source` is `measured`.
         last_period_start:
           type: [string, "null"]
           format: date

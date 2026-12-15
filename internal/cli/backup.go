@@ -78,7 +78,7 @@ func runBackupCommand(databaseConfig db.Config, args []string, output io.Writer)
 	}
 	sqlDB, err := database.DB()
 	if err != nil {
-		return fmt.Errorf("database init failed: %w", err)
+		return fmt.Errorf("database init failed: %w", err) // codecov:ignore -- unreachable: gorm.DB.DB() only fails for a dialector without a *sql.DB, and OpenDatabase just built one
 	}
 	defer func() {
 		_ = sqlDB.Close()

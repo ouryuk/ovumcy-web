@@ -1,0 +1,181 @@
+@utility settings-toggle-list {
+  display: grid;
+  gap: 0.5rem;
+
+  & .period-toggle {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@utility settings-unit-switch {
+  display: grid;
+  gap: 0.65rem;
+  max-width: 22rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  & .chip-stack.chip {
+    min-height: 2.7rem;
+  }
+}
+
+@utility settings-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+
+  & .save-status {
+    flex: 1 1 14rem;
+  }
+
+  @media (max-width: 640px) {
+    align-items: stretch;
+
+    & .save-status {
+      flex-basis: 100%;
+    }
+  }
+}
+
+@utility save-status {
+  .settings-form-actions & {
+    flex: 1 1 14rem;
+  }
+  min-height: 1.25rem;
+
+  @media (max-width: 640px) {
+    .settings-form-actions & {
+      flex-basis: 100%;
+    }
+  }
+}
+
+@utility settings-account-stack {
+  display: grid;
+  gap: 0.65rem;
+}
+
+@utility settings-account-block {
+  background: var(--surface-tint);
+
+  :root[data-theme='dark'] & {
+    background: var(--bg-soft-strong);
+  }
+}
+
+/* The page stack already spaces the sections; the extra rule here only
+   pushed the zone further down a page whose length is the complaint. It
+   keeps a small separation so the section still reads as set apart. */
+@utility settings-danger-zone {
+  margin-top: 0.35rem;
+}
+
+@utility danger-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #a9443d;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: #8f352f;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(169, 68, 61, 0.35);
+    outline-offset: 2px;
+    border-radius: var(--radius-mark);
+  }
+}
+
+/* Both panels are sized by their own content: a chart panel by the chart shell's
+   own height, an empty-state panel by its single line. The `min-*: 0` pair is the
+   grid-blowout guard and stays. */
+@utility stats-trend-panel {
+  min-width: 0;
+  min-height: 0;
+}
+
+@utility stats-symptoms-panel {
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+  The onboarding month picker sizes itself from the column width rather than a
+  fixed height: at 390px the card leaves ~300px for seven columns, which keeps
+  every day cell comfortably above the 24px tap-target floor and near 44px,
+  with no inner scroll area that could clip a row under the Next button.
+*/
+@utility onboarding-picker {
+  padding: 0.75rem;
+}
+
+@utility onboarding-day-grid {
+  align-content: start;
+}
+
+@utility onboarding-day-blank {
+  display: block;
+}
+
+@utility onboarding-day-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+
+  :root[data-theme='dark'] & {
+    background: var(--bg-soft-strong);
+  }
+}
+
+@utility onboarding-day-cell-today {
+  border-color: rgba(212, 165, 116, 0.75);
+}
+
+/*
+  A selected day is a confirmed choice, not a progression or an uncertainty, so
+  it confirms with colour, shape and the ring below — on a SOLID fill. It reuses
+  the primary-action token rather than a literal: the token is opaque, carries a
+  dark-theme value, and its white-text ratios are the measured ones recorded in
+  the token block (light #9a5324 5.77:1, dark #a35b2b 5.14:1). Text over a
+  gradient is the case automated contrast engines report as incomplete instead of
+  as a violation, which is why no background-image belongs here.
+*/
+@utility onboarding-day-cell-selected {
+  border-color: var(--action-primary);
+  background: var(--action-primary);
+  box-shadow:
+    0 0 0 2px rgba(212, 165, 116, 0.24),
+    var(--elevation-1);
+  color: #fff;
+}
+
+@utility onboarding-day-cell-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@utility onboarding-shortcut {
+  min-height: 2.5rem;
+}
+
+@utility onboarding-month-nav {
+  min-height: 2.5rem;
+  min-width: 2.75rem;
+  padding-inline: 0.75rem;
+}

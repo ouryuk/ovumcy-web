@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/ovumcy/ovumcy-web/internal/models"
 )
 
 // Reference vectors for the cycle-prediction math. Every case here is also a row
@@ -267,4 +269,128 @@ func TestCyclePrediction_GoldenVectors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEffectiveLutealPhase_ReferenceVectors pins the three-tier precedence
+// the projection resolves the luteal phase with, exactly as documented in
+// Step 1 of docs/cycle-prediction.md. Each case builds a minimal fixture
+// that triggers one tier and asserts the resulting EffectiveLutealPhase.
+//
+// These are reference vectors because they mirror the prose: a test that
+// passes but whose fixture does not match the documented conditions would
+// not be a reference test — the fixture IS the documentation here.
+func TestEffectiveLutealPhase_ReferenceVectors(t *testing.T) {
+	// A helper that builds a user with exactly three completed BBT-confirmed
+	// cycles whose measured lengths are 13, 13, 10 -> median 13.
+	buildMeasuredFixture := func(t *testing.T) (*models.User, []models.DailyLog, time.Time) {
+		t.Helper()
+		origin := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+		logs := lutealRoundTripLogs(t, origin, 28, []int{15, 15, 18}, lutealSignalBBT)
+		now := origin.AddDate(0, 0, 3*28+5).Add(9 * time.Hour)
+		user := &models.User{
+			ID:           1,
+			Role:         models.RoleOwner,
+			CycleLength:  28,
+			PeriodLength: 5,
+			LutealPhase:  14,
+			TrackBBT:     true,
+		}
+		return user, logs, now
+	}
+
+	// 1. MEASURED tier: three completed cycles with confirmed BBT ovulations.
+	// The measured median (13) wins over the inference average (12) and the
+	// model default (14).
+	t.Run("MEASURED: three BBT-confirmed cycles take precedence", func(t *testing.T) {
+		user, logs, now := buildMeasuredFixture(t)
+		stats := BuildCycleStats(logs, now)
+		effective := resolveEffectiveLutealPhase(user, logs, stats, now, time.UTC)
+
+		if effective.Days != 13 {
+			t.Errorf("MEASURED: Days = %d, want 13 (lower-middle median of 13,13,10)", effective.Days)
+		}
+		if effective.Source != LutealPhaseSourceMeasured {
+			t.Errorf("MEASURED: Source = %q, want %q", effective.Source, LutealPhaseSourceMeasured)
+		}
+		if effective.MeasuredCycles != 3 {
+			t.Errorf("MEASURED: MeasuredCycles = %d, want 3", effective.MeasuredCycles)
+		}
+	})
+
+	// 2. INFERRED tier: two completed BBT-confirmed cycles (< 3 measured) so
+	// the measurement declines; the inference refines 13 from the two 13s.
+	t.Run("INFERRED: two BBT-confirmed cycles fall back to signal inference", func(t *testing.T) {
+		origin := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+		logs := lutealRoundTripLogs(t, origin, 28, []int{15, 15}, lutealSignalBBT)
+		now := origin.AddDate(0, 0, 2*28+5).Add(9 * time.Hour)
+		user := &models.User{
+			ID:           1,
+			Role:         models.RoleOwner,
+			CycleLength:  28,
+			PeriodLength: 5,
+			LutealPhase:  14,
+			TrackBBT:     true,
+		}
+		stats := BuildCycleStats(logs, now)
+		effective := resolveEffectiveLutealPhase(user, logs, stats, now, time.UTC)
+
+		if effective.Days != 13 {
+			t.Errorf("INFERRED: Days = %d, want 13 (inference average of 13,13)", effective.Days)
+		}
+		if effective.Source != LutealPhaseSourceInferred {
+			t.Errorf("INFERRED: Source = %q, want %q", effective.Source, LutealPhaseSourceInferred)
+		}
+		if effective.MeasuredCycles != 0 {
+			t.Errorf("INFERRED: MeasuredCycles = %d, want 0", effective.MeasuredCycles)
+		}
+	})
+
+	// 3. DEFAULT tier: no signals at all -> the model constant.
+	t.Run("DEFAULT: no signals fall back to the 14-day model constant", func(t *testing.T) {
+		origin := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+		logs := []models.DailyLog{
+			{Date: origin, IsPeriod: true, CycleStart: true, Flow: models.FlowMedium},
+		}
+		now := origin.AddDate(0, 0, 10).Add(9 * time.Hour)
+		user := &models.User{
+			ID:          1,
+			Role:        models.RoleOwner,
+			CycleLength: 28,
+			LutealPhase: 0,
+		}
+		stats := BuildCycleStats(logs, now)
+		effective := resolveEffectiveLutealPhase(user, logs, stats, now, time.UTC)
+
+		if effective.Days != defaultLutealPhaseDays {
+			t.Errorf("DEFAULT: Days = %d, want %d", effective.Days, defaultLutealPhaseDays)
+		}
+		if effective.Source != LutealPhaseSourceDefault {
+			t.Errorf("DEFAULT: Source = %q, want %q", effective.Source, LutealPhaseSourceDefault)
+		}
+	})
+
+	// 4. CLAMP: a measured length below the floor is clamped up to 10,
+	// while the inference would have discarded it and the default is 14.
+	t.Run("CLAMP: measured 8 is clamped to 10, wins over default 14", func(t *testing.T) {
+		origin := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+		logs := lutealRoundTripLogs(t, origin, 28, []int{20, 20, 20}, lutealSignalBBT)
+		now := origin.AddDate(0, 0, 3*28+5).Add(9 * time.Hour)
+		user := &models.User{
+			ID:           1,
+			Role:         models.RoleOwner,
+			CycleLength:  28,
+			PeriodLength: 5,
+			LutealPhase:  14,
+			TrackBBT:     true,
+		}
+		stats := BuildCycleStats(logs, now)
+		effective := resolveEffectiveLutealPhase(user, logs, stats, now, time.UTC)
+
+		if effective.Days != minLutealPhaseDays {
+			t.Errorf("CLAMP: Days = %d, want %d (measured 8 clamped to floor)", effective.Days, minLutealPhaseDays)
+		}
+		if effective.Source != LutealPhaseSourceMeasured {
+			t.Errorf("CLAMP: Source = %q, want %q", effective.Source, LutealPhaseSourceMeasured)
+		}
+	})
 }

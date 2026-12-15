@@ -25,6 +25,7 @@ func tryRunCLICommand() (bool, error) {
 		runSummary:          cli.RunSummaryCommand,
 		runTrends:           cli.RunTrendsCommand,
 		runPredict:          cli.RunPredictCommand,
+		runRotateSecret:     cli.RunRotateSecretCommand, // codecov:ignore -- main() composition-root wiring; this os.Args dispatch wrapper runs only in the binary (the handler is unit-tested via tryRunCLICommandWithHandlers with a stub)
 	})
 }
 
@@ -41,6 +42,7 @@ type cliCommandHandlers struct {
 	runSummary          func(databaseConfig db.Config, args []string) error
 	runTrends           func(databaseConfig db.Config, args []string) error
 	runPredict          func(databaseConfig db.Config, args []string) error
+	runRotateSecret     func(databaseConfig db.Config, oldKey string, newKey string, args []string) error
 }
 
 func tryRunCLICommandWithHandlers(args []string, handlers cliCommandHandlers) (bool, error) {
@@ -73,6 +75,8 @@ func tryRunCLICommandWithHandlers(args []string, handlers cliCommandHandlers) (b
 		return handleTrendsCommand(args, handlers)
 	case "predict":
 		return handlePredictCommand(args, handlers)
+	case "rotate-secret":
+		return handleRotateSecretCommand(args, handlers)
 	default:
 		return false, nil
 	}
@@ -270,6 +274,35 @@ func handlePredictCommand(args []string, handlers cliCommandHandlers) (bool, err
 		return true, fmt.Errorf("invalid database config: %w", err)
 	}
 	return true, handlers.runPredict(databaseConfig, args[1:])
+}
+
+// handleRotateSecretCommand dispatches `ovumcy rotate-secret`: the
+// coordinated re-encryption of users.totp_secret and users.webhook_url from
+// an outgoing SECRET_KEY to an incoming one. It is the one subcommand that
+// needs TWO secrets: the incoming key resolves exactly as every other
+// key-consuming subcommand (resolveSecretKey), and the outgoing one through
+// the same resolver applied to OLD_SECRET_KEY/OLD_SECRET_KEY_FILE — same
+// precedence, same bounded file read, same placeholder and minimum-length
+// refusal — so neither key is ever accepted on argv and the old key cannot be
+// weaker than the new one. Identical keys are refused by the command itself
+// after the config is otherwise sound; here the two are only resolved.
+func handleRotateSecretCommand(args []string, handlers cliCommandHandlers) (bool, error) {
+	if handlers.runRotateSecret == nil {
+		return true, fmt.Errorf("rotate-secret handler is required")
+	}
+	databaseConfig, err := resolveDatabaseConfig()
+	if err != nil {
+		return true, fmt.Errorf("invalid database config: %w", err)
+	}
+	oldKey, err := resolveSecretKeyFrom("OLD_SECRET_KEY", "OLD_SECRET_KEY_FILE")
+	if err != nil {
+		return true, fmt.Errorf("invalid OLD_SECRET_KEY: %w", err)
+	}
+	newKey, err := resolveSecretKey()
+	if err != nil {
+		return true, fmt.Errorf("invalid SECRET_KEY: %w", err)
+	}
+	return true, handlers.runRotateSecret(databaseConfig, oldKey, newKey, args[1:])
 }
 
 func handleWebhookCommand(args []string, handlers cliCommandHandlers) (bool, error) {

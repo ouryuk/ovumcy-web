@@ -12,7 +12,7 @@ func drawCycleHistoryEntries(t *rapid.T) []CycleHistoryEntry {
 	n := rapid.IntRange(0, 14).Draw(t, "count")
 	entries := make([]CycleHistoryEntry, 0, n)
 	cursor := base
-	for i := 0; i < n; i++ {
+	for range n {
 		length := rapid.IntRange(15, 60).Draw(t, "length")
 		confirmed := rapid.Bool().Draw(t, "confirmed")
 		estimated := rapid.Bool().Draw(t, "estimated")

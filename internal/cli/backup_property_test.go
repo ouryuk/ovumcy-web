@@ -102,8 +102,10 @@ func TestRunBackupCommandRejectsUnusableTargetsProperty(t *testing.T) {
 		kinds = append(kinds, "readonly-parent", "readonly-target")
 	}
 
+	run := 0
 	rapid.Check(t, func(rt *rapid.T) {
-		name := rapid.StringMatching(`[a-z]{1,10}`).Draw(rt, "name")
+		run++
+		name := rapid.StringMatching(`[a-z]{1,10}`).Draw(rt, "name") + strings.Repeat("x", run)
 		kind := rapid.SampledFrom(kinds).Draw(rt, "kind")
 		out := filepath.Join(root, name+".db")
 		args := []string{"--out", out}

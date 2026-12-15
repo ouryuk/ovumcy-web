@@ -83,3 +83,7 @@ backups/
 *.p12
 *.pfx
 *.jks
+
+# Agent tooling logs & local FTS caches
+.agent-logs/
+.context-mode/

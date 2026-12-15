@@ -1,0 +1,337 @@
+@utility settings-symptom-form {
+  min-width: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+@utility settings-symptom-grid {
+  min-width: 0;
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 12rem) minmax(0, 14rem);
+  }
+}
+
+@utility settings-symptom-field {
+  min-width: 0;
+  min-width: 0;
+}
+
+@utility settings-symptom-action-stack {
+  min-width: 0;
+  display: grid;
+  gap: 0.55rem;
+  width: min(100%, 14rem);
+  margin-left: auto;
+
+  & .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  & .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@utility settings-symptom-actions {
+  min-width: 0;
+  display: grid;
+  gap: 0.55rem;
+  width: min(100%, 14rem);
+  margin-left: auto;
+
+  & .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  & form {
+    display: block;
+    width: 100%;
+  }
+}
+
+@utility settings-symptom-header {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+@utility symptom-icon-control {
+  min-width: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+@utility symptom-icon-options {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+
+@utility symptom-icon-option {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.8rem;
+  border-radius: var(--radius-control);
+  border: 2px solid rgba(232, 196, 168, 0.65);
+  background: var(--surface-quiet);
+  font-size: var(--text-lg);
+  line-height: 1;
+  transition:
+    transform var(--duration-fast) var(--ease-soft),
+    border-color var(--duration-fast) var(--ease-soft),
+    box-shadow var(--duration-fast) var(--ease-soft),
+    background-color var(--duration-fast) var(--ease-soft);
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: rgba(140, 106, 70, 0.45);
+    box-shadow: 0 0 0 2px rgba(212, 165, 116, 0.18);
+  }
+
+  &:focus-visible {
+    transform: translateY(-1px);
+    border-color: rgba(140, 106, 70, 0.45);
+    box-shadow: 0 0 0 2px rgba(212, 165, 116, 0.18);
+  }
+
+  &[data-selected='true'] {
+    border-color: rgba(162, 83, 75, 0.72);
+    background: rgba(232, 196, 168, 0.45);
+    box-shadow:
+      0 0 0 2px rgba(212, 165, 116, 0.18),
+      var(--elevation-1);
+  }
+
+  :root[data-theme='dark'] & {
+    border-color: var(--border-control);
+    background: var(--surface-quiet);
+    color: var(--text-primary);
+  }
+
+  :root[data-theme='dark'] &:hover {
+    border-color: rgba(224, 177, 255, 0.55);
+    box-shadow: 0 0 0 2px rgba(173, 130, 216, 0.22);
+  }
+
+  :root[data-theme='dark'] &:focus-visible {
+    border-color: rgba(224, 177, 255, 0.55);
+    box-shadow: 0 0 0 2px rgba(173, 130, 216, 0.22);
+  }
+
+  :root[data-theme='dark'] &[data-selected='true'] {
+    border-color: rgba(224, 177, 255, 0.55);
+    box-shadow: 0 0 0 2px rgba(173, 130, 216, 0.22);
+  }
+
+  :root[data-theme='dark'] &[data-selected='true'] {
+    background: rgba(76, 58, 103, 0.88);
+  }
+}
+
+@utility symptom-icon-option-custom {
+  border-style: dashed;
+}
+
+@utility stats-symptom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+@utility stats-symptom-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+@utility stats-symptom-icon {
+  display: inline-flex;
+  width: 1rem;
+  flex: 0 0 1rem;
+  align-items: center;
+  justify-content: center;
+}
+
+@utility stats-symptom-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+
+  @media (max-width: 640px) {
+    font-size: var(--text-xs);
+  }
+}
+
+@utility stats-symptom-frequency {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+/* The per-section hint, used only where OTHER sections on the page do have
+   data — the whole-page empty state is one combined card with the
+   illustration, not five of these stacked. Sized to its own single line: it
+   is a hint, not a panel, so it takes the control radius and the smaller
+   inset rather than a card's. */
+@utility stats-empty-state {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-control);
+  border: 1px dashed rgba(172, 136, 96, 0.34);
+  background: rgba(255, 248, 240, 0.56);
+  padding: 0.45rem 0.7rem;
+
+  :root[data-theme='dark'] & {
+    background: var(--bg-soft-strong);
+  }
+}
+
+@utility stats-empty-hero {
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  justify-items: center;
+  padding: 0.4rem 0 0.2rem;
+}
+
+@utility stats-empty-hero-orb {
+  position: absolute;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: var(--radius-pill);
+  filter: blur(0.2px);
+  opacity: 0.88;
+}
+
+@utility stats-empty-hero-orb-primary {
+  top: -1.1rem;
+  right: -0.9rem;
+  background: radial-gradient(
+    circle,
+    rgba(255, 189, 147, 0.62),
+    rgba(255, 189, 147, 0)
+  );
+}
+
+@utility stats-empty-hero-orb-secondary {
+  left: -0.9rem;
+  bottom: -1.2rem;
+  background: radial-gradient(
+    circle,
+    rgba(232, 196, 168, 0.74),
+    rgba(232, 196, 168, 0)
+  );
+}
+
+@utility stats-empty-hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  z-index: 1;
+}
+
+@utility stats-empty-hero-cell {
+  display: block;
+  min-height: 2.5rem;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(172, 136, 96, 0.24);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(157, 129, 196, 0.22);
+    background: rgba(60, 48, 78, 0.9);
+  }
+}
+
+@utility stats-empty-hero-cell-active {
+  background: linear-gradient(
+    160deg,
+    rgba(243, 189, 192, 0.96),
+    rgba(221, 147, 154, 0.86)
+  );
+  border-color: rgba(189, 111, 121, 0.32);
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(207, 120, 132, 0.34);
+  }
+}
+
+@utility stats-empty-hero-cell-soft {
+  background: linear-gradient(
+    160deg,
+    rgba(241, 225, 198, 0.96),
+    rgba(232, 196, 168, 0.88)
+  );
+}
+
+@utility stats-empty-hero-note {
+  width: min(100%, 11.5rem);
+  border-radius: var(--radius-control);
+  border: 1px dashed rgba(172, 136, 96, 0.28);
+  background: rgba(255, 249, 244, 0.82);
+  padding: 0.75rem 0.85rem;
+  display: grid;
+  gap: 0.38rem;
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(157, 129, 196, 0.24);
+    background: rgba(41, 33, 54, 0.88);
+  }
+}
+
+@utility stats-empty-hero-note-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgba(205, 125, 111, 0.9);
+}
+
+@utility stats-empty-hero-note-line {
+  height: 0.46rem;
+  border-radius: var(--radius-pill);
+  background: rgba(226, 196, 167, 0.82);
+
+  :root[data-theme='dark'] & {
+    background: rgba(118, 97, 149, 0.72);
+  }
+}
+
+@utility stats-empty-hero-note-line-short {
+  width: 62%;
+}
+
+@utility stats-empty-icon {
+  flex: 0 0 auto;
+  font-size: var(--text-base);
+  line-height: 1.2;
+  transform: translateY(1px);
+}
+
+@utility panel-danger-zone {
+  margin-top: 0.2rem;
+  border-top: 1px solid rgba(232, 196, 168, 0.7);
+  padding-top: 0.6rem;
+}

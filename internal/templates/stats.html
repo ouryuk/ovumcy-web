@@ -388,6 +388,62 @@
     </section>
     {{end}}
 
+    {{if .IsOwner}}
+    {{/* The trend sparkline: the last completed cycles' lengths as one line,
+         with the OBSERVED luteal phase lengths dashed over them. Pure SVG,
+         drawn by stats-sparkline.js from the data attribute below, coloured
+         through the theme's CSS variables, no charting library. The luteal
+         line breaks wherever no ovulation was located in a cycle, rather than
+         borrowing the account's luteal setting, so every dash on it is a
+         length the owner's own logs measured. Under two completed cycles
+         there is no trend and the card says what is needed instead of
+         drawing; without scripting the summary paragraph below the drawing
+         carries the same numbers in words. */}}
+    <section class="card p-4 sm:p-5 reveal" data-stats-sparkline-card>
+      <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="stats-sparkline-title" class="journal-subtitle">{{t .Messages "stats.sparkline_title"}}</h2>
+          <p class="journal-muted mt-1 text-sm">{{t .Messages "stats.sparkline_subtitle"}}</p>
+        </div>
+        {{if .Sparkline.Visible}}<span class="journal-muted text-xs">{{t .Messages "stats.recent_cycles"}}</span>{{end}}
+      </div>
+      {{if .Sparkline.Visible}}
+      <div class="mb-3 flex flex-wrap items-center gap-3 text-xs journal-muted">
+        <span class="inline-flex items-center gap-2">
+          <span class="inline-block h-2.5 w-2.5 rounded-xs stats-legend-dot-actual"></span>
+          {{t .Messages "stats.sparkline_cycle"}}
+        </span>
+        {{if .Sparkline.HasLuteal}}
+        <span class="inline-flex items-center gap-2">
+          <span class="inline-block w-6 border-t-2 border-dashed border-[rgb(var(--phase-luteal))]" aria-hidden="true"></span>
+          {{t .Messages "stats.sparkline_luteal"}}
+        </span>
+        {{end}}
+      </div>
+      <div
+        id="stats-sparkline"
+        class="chart-shell"
+        data-sparkline='{{toJSON .SparklineData}}'
+        data-message-count='{{t .Messages "stats.sparkline_count"}}'
+        data-message-cycle='{{t .Messages "stats.sparkline_cycle"}}'
+        data-message-cycle-summary='{{t .Messages "stats.sparkline_cycle_summary"}}'
+        data-message-luteal='{{t .Messages "stats.sparkline_luteal"}}'
+        data-message-luteal-summary='{{t .Messages "stats.sparkline_luteal_summary"}}'
+        data-message-luteal-missing='{{t .Messages "stats.sparkline_luteal_missing"}}'
+        data-message-days-short='{{t .Messages "common.days_short"}}'
+        aria-labelledby="stats-sparkline-title"
+        aria-describedby="stats-sparkline-summary">
+      </div>
+      {{else}}
+      <div class="stats-empty-state" data-stats-sparkline-minimum>
+        <span class="stats-empty-icon" aria-hidden="true">{{template "icon" "document"}}</span>
+        <p class="journal-muted text-sm">{{t .Messages "stats.sparkline_minimum"}}</p>
+      </div>
+      {{end}}
+      <p id="stats-sparkline-summary" class="journal-muted mt-3 text-xs">{{.SparklineSummary}}</p>
+    </section>
+    {{end}}
+
     <div class="grid gap-6 lg:grid-cols-[2fr_1fr] lg:items-start">
       <section class="card p-4 sm:p-5 stats-trend-panel">
         {{/* The caption names the window the chart covers. With no chart there

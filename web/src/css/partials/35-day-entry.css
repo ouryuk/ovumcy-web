@@ -1,0 +1,499 @@
+@utility flow-radio-row {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@utility mood-row {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+
+  @media (max-width: 640px) {
+    gap: 0.32rem;
+  }
+}
+
+@utility flow-radio-row-compact {
+  gap: 0.45rem;
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@utility mood-row-compact {
+  gap: 0.4rem;
+
+  @media (max-width: 640px) {
+    gap: 0.32rem;
+  }
+}
+
+/*
+  The mood scale names its steps. A name under every face costs the row: five
+  columns leave about 64px each at 390px, and names of twelve to thirteen
+  characters — which four of the six locales have — either wrap to three lines
+  or force the type down, and the tap targets grow only by the box, never by the
+  font. So the row keeps the faces and one caption band under it carries the
+  name: the selected step's, or the two ends of the scale while nothing is
+  chosen. Every step still names itself in the accessibility tree and in its
+  tooltip, so the caption is the visible half of a name that is always there.
+
+  The name is laid over that band rather than sitting in its own column, which
+  is what would force the wrap; the option label therefore drops its containing
+  block, harmless here because the hidden radio inside it sets no offsets.
+*/
+@utility mood-picker {
+  position: relative;
+  padding-bottom: 1.4rem;
+
+  .choice-option {
+    position: static;
+  }
+}
+
+/* Line height is left to the type step the caption already carries: two class
+   selectors declaring it would tie at equal specificity, and a tie settles on
+   whichever the bundle emits last. */
+@utility mood-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  text-align: center;
+}
+
+@utility mood-step-name {
+  display: none;
+
+  .choice-input:checked ~ & {
+    display: block;
+  }
+}
+
+@utility mood-scale-ends {
+  .mood-picker:has(.choice-input:checked) & {
+    display: none;
+  }
+}
+
+/* A stacked chip laid back onto one line — the flow, age-group and settings
+   rows. Written against both base classes so it stays above the size step
+   whatever order the bundle emits. */
+@utility chip-inline {
+  &.chip.chip-stack {
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.38rem;
+    min-height: 2.7rem;
+  }
+}
+
+@utility symptom-label {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important;
+  font-weight: 600;
+  text-align: left;
+  letter-spacing: 0;
+  word-spacing: normal;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+
+  @media (max-width: 640px) {
+    .symptom-grid & {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+  }
+}
+
+@utility symptom-more-details {
+  border-top: 1px dashed rgba(172, 136, 96, 0.34);
+  padding-top: 0.75rem;
+
+  &[open] .symptom-more-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+@utility symptom-more-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(212, 165, 116, 0.38);
+  background: rgba(255, 248, 240, 0.9);
+  padding: 0.42rem 0.76rem;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent-strong);
+  list-style: none;
+  transition:
+    transform var(--duration-base) var(--ease-soft),
+    border-color var(--duration-base) var(--ease-soft),
+    background-color var(--duration-base) var(--ease-soft),
+    box-shadow var(--duration-base) var(--ease-soft);
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: rgba(186, 131, 80, 0.48);
+    background: rgba(255, 242, 226, 0.98);
+    box-shadow: var(--elevation-1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(186, 131, 80, 0.48);
+    outline-offset: 2px;
+  }
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  :root[data-theme='dark'] & {
+    border-color: rgba(127, 105, 160, 0.52);
+    background: rgba(39, 32, 52, 0.88);
+  }
+
+  :root[data-theme='dark'] &:hover {
+    background: rgba(58, 47, 77, 0.94);
+    border-color: rgba(175, 147, 216, 0.58);
+  }
+}
+
+@utility symptom-more-label {
+  line-height: 1.1;
+}
+
+@utility symptom-more-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  transition: transform var(--duration-base) var(--ease-soft);
+
+  .symptom-more-details[open] & {
+    transform: rotate(180deg);
+  }
+}
+
+/* The journal's one "More" disclosure. It borrows the summary pill the symptom
+   and note disclosures already use; only the separator and the chevron turn
+   belong to it. */
+@utility journal-more-details {
+  border-top: 1px dashed rgba(172, 136, 96, 0.34);
+  padding-top: 0.85rem;
+
+  &[open] .symptom-more-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+@utility note-disclosure {
+  border-top: 1px dashed rgba(172, 136, 96, 0.34);
+  padding-top: 0.85rem;
+
+  & summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@utility sex-activity-details {
+  border-top: 1px dashed rgba(172, 136, 96, 0.34);
+  padding-top: 0.75rem;
+
+  &[open] .sex-chip-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+@utility sex-chip-summary {
+  display: inline-flex;
+  max-width: 100%;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* The disclosure summary is a static chip with a slightly roomier gap and
+   inset; the shape, surface and selected state all come from the chip. */
+@utility sex-chip-summary-pill {
+  &.chip {
+    gap: 0.5rem;
+  }
+
+  &.chip.chip-lead.chip-static {
+    padding-inline: 0.75rem;
+  }
+}
+
+@utility sex-heart-icon {
+  color: #d34957;
+}
+
+@utility sex-chip-chevron {
+  margin-left: auto;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  transition: transform var(--duration-base) var(--ease-soft);
+
+  .sex-activity-details[open] & {
+    transform: rotate(180deg);
+  }
+}
+
+@utility sex-activity-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.55rem;
+
+  & .choice-option {
+    min-width: 0;
+  }
+
+  /* Written against both chip classes so the row wins over the chip's own
+     mobile squeeze without depending on which of the two the bundle emits
+     last. */
+  & .chip-stack.chip {
+    min-height: 2.7rem;
+    flex-direction: row;
+    justify-content: center;
+    text-align: center;
+    padding-inline: 0.78rem;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@utility sex-activity-row-compact {
+  & .choice-option {
+    min-width: 0;
+  }
+}
+
+@utility cervical-mucus-row {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+
+  & .choice-option {
+    min-width: 0;
+  }
+
+  & .chip-stack.chip {
+    min-height: 2.7rem;
+    justify-content: center;
+    text-align: center;
+    padding-inline: 0.72rem;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/*
+  Pregnancy test. The two results share one row and one set of tokens — the
+  neutral chip that every other day picker already uses, whose selected
+  fill is the AA-measured pair above. Nothing here paints a result green or
+  red, and the selection is confirmed by a shape (hollow ring → filled ring)
+  as well as by that fill, so the state survives a colour-blind reading.
+*/
+@utility pregnancy-test-field {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+}
+
+@utility pregnancy-test-row {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  width: 100%;
+
+  & .choice-option {
+    min-width: 0;
+  }
+
+  & .chip-stack.chip {
+    min-height: 2.7rem;
+    flex-direction: row;
+    justify-content: center;
+    text-align: center;
+    gap: 0.4rem;
+    padding-inline: 0.72rem;
+  }
+
+  /* The radio itself is transparent, so without this the keyboard focus ring
+     lands on nothing visible. */
+  & .choice-input:focus-visible + .chip {
+    outline: 2px solid var(--chip-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@utility pregnancy-test-row-compact {
+  /* Written against the base class so the pair stays order-independent. */
+  &.pregnancy-test-row {
+    gap: 0.45rem;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  }
+}
+
+@utility pregnancy-test-mark-off {
+  display: inline;
+  line-height: 1;
+
+  .choice-input:checked + .chip & {
+    display: none;
+  }
+}
+
+@utility pregnancy-test-mark-on {
+  display: none;
+  line-height: 1;
+
+  .choice-input:checked + .chip & {
+    display: inline;
+  }
+}
+
+@utility measurement-field-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-width: 12rem;
+  width: 100%;
+}
+
+@utility measurement-field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  &:invalid {
+    border-color: rgba(177, 86, 78, 0.72);
+    box-shadow: 0 0 0 3px rgba(177, 86, 78, 0.12);
+  }
+}
+
+@utility measurement-field-unit {
+  flex: 0 0 auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+@utility symptom-grid {
+  display: grid;
+  /* Two columns from the smallest screen up: a one-per-row symptom list pushed
+     the rest of the journal off the first screen. The chips keep a real 44px
+     tap target at half the width — the box grows and the label wraps, the font
+     never shrinks. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.5rem;
+
+  & .choice-option {
+    height: 100%;
+    min-width: 0;
+  }
+
+  & .chip {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    line-height: 1.2;
+    min-height: 2.75rem;
+    padding: 0.62rem 0.7rem;
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    & .symptom-label {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+  }
+}
+
+@utility symptom-grid-compact {
+  /* The compact grid belongs to the calendar day panel, which is already a
+     narrow column on a phone: it keeps one chip per row there. */
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  /* `&.symptom-grid` on purpose: the compact grid is always the base grid too,
+     and the pair has to outrank the base grid's own chip rule by specificity
+     rather than by emission order. */
+  &.symptom-grid .chip {
+    min-height: 2.18rem;
+    padding: 0.4rem 0.52rem;
+    gap: 0.36rem;
+  }
+
+  & .symptom-icon {
+    width: 1rem;
+    flex-basis: 1rem;
+    font-size: var(--text-sm);
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@utility symptom-icon {
+  .symptom-grid-compact & {
+    width: 1rem;
+    flex-basis: 1rem;
+    font-size: var(--text-sm);
+  }
+  display: inline-flex;
+  width: 1.2rem;
+  flex: 0 0 1.2rem;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-base);
+  line-height: 1;
+}
+
+@utility symptom-label-nowrap {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: var(--text-sm);
+  line-height: 1.18;
+}

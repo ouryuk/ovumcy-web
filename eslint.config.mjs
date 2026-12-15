@@ -8,12 +8,13 @@ export default [
       "node_modules/",
       "web/src/js/app/*.js",
       "web/src/js/settings-export/*.js",
+      "web/src/js/chart-lite/*.js",
       "web/static/js/htmx.min.js",
       "scripts/take-screenshots.mjs"
     ]
   },
   {
-    // The app/ and settings-export/ sources are non-standalone IIFE fragments
+    // The app/, settings-export/ and chart-lite/ sources are non-standalone IIFE fragments
     // (the wrapper open/close and shared closure are split across files), so
     // they are ignored above and linted through their concatenated bundles
     // in web/static/js instead. build-js.mjs keeps those bundles in sync and
@@ -31,6 +32,22 @@ export default [
       globals: {
         ...globals.browser,
         htmx: "readonly"
+      }
+    }
+  },
+  {
+    // The one ES module under web/src/js: the Insights sparkline's pure
+    // geometry helper and its SVG renderer. Everything else there is either a
+    // classic script or an IIFE fragment concatenated into a bundle, so the
+    // block above reads them as scripts; this file is loaded with
+    // type="module" and carries `export`s.
+    files: ["web/src/js/stats-sparkline.js"],
+    ...js.configs.recommended,
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: {
+        ...globals.browser
       }
     }
   },

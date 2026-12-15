@@ -57,6 +57,7 @@ type StatsPageViewData struct {
 	SymptomCounts                     []StatsSymptomCountViewData
 	CurrentCycleBBTChart              StatsBBTChartViewData
 	CycleRibbon                       StatsCycleRibbon
+	Sparkline                         StatsSparkline
 	PhaseMoodInsights                 []StatsPhaseMoodInsight
 	PhaseSymptomInsights              []StatsPhaseSymptomInsight
 	Statements                        []StatsStatement
@@ -160,6 +161,11 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	today := DateAtLocation(now, location)
 	confirmedStats, _ := ResolveConfirmedCycleStats(user, baseData.logs, baseData.stats, today, location)
 	publishedStats, _ := PublishedStats(user, confirmedStats, baseData.logs, today, location)
+	// The sparkline reads the same completed-cycle spans the cycle stack and
+	// the symptom panels do, measured once here for every owner. Its luteal
+	// line is observed only (see stats_sparkline.go), so it is built whether
+	// or not the owner has a symptom catalogue — it needs no symptom reader.
+	sparkline := BuildStatsSparkline(user, baseData.logs, buildCompletedCycleSpans(baseData.logs, location), language)
 
 	return StatsPageViewData{
 		CycleHistory:                        buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location),
@@ -186,6 +192,7 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 		SymptomCounts:                       symptomCounts,
 		CurrentCycleBBTChart:                ownerInsights.currentCycleBBTChart,
 		CycleRibbon:                         ownerInsights.cycleRibbon,
+		Sparkline:                           sparkline,
 		PhaseMoodInsights:                   phaseMoodInsights,
 		PhaseSymptomInsights:                ownerInsights.phaseSymptomInsights,
 		Statements:                          ownerInsights.statements,

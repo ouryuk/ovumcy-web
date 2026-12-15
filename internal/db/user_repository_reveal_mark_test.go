@@ -266,13 +266,17 @@ func TestEveryRecoveryCodeMintClearsItsRevealMark(t *testing.T) {
 	assertRevealMarkSweepAnswersBothWays(t)
 
 	fileSet := token.NewFileSet()
-	parsed, err := parser.ParseFile(fileSet, "user_repository.go", nil, parser.ParseComments)
-	if err != nil {
-		t.Fatalf("parse user_repository.go: %v", err)
+	var files []*ast.File
+	for _, path := range userRepositorySources(t) {
+		parsed, err := parser.ParseFile(fileSet, path, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		files = append(files, parsed)
 	}
 
 	mints := 0
-	ast.Inspect(parsed, func(node ast.Node) bool {
+	visit := func(node ast.Node) bool {
 		literal, ok := node.(*ast.CompositeLit)
 		if !ok {
 			return true
@@ -291,7 +295,10 @@ func TestEveryRecoveryCodeMintClearsItsRevealMark(t *testing.T) {
 			}
 		}
 		return true
-	})
+	}
+	for _, file := range files {
+		ast.Inspect(file, visit)
+	}
 
 	if mints == 0 {
 		t.Fatal("the sweep found no mint at all — it is measuring nothing, so the pairing it claims to enforce is unproven")

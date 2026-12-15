@@ -1,5 +1,5 @@
 // HIGH gap #1 from the JS coverage audit: CSRF token injection in the
-// `htmx:configRequest` listener installed by web/src/js/app/30-feedback-htmx.js.
+// `htmx:configRequest` listener installed by web/src/js/app/31-day-save-htmx.js.
 // Without this test, a regression that drops the `csrf_token` form parameter
 // or the `X-CSRF-Token` header would only surface through whichever
 // state-changing e2e happens to also assert on a server-side CSRF rejection.

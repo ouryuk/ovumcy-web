@@ -26,7 +26,7 @@ func TestRunBackupCommandReportMatchesTheSnapshotProperty(t *testing.T) {
 		depth := rapid.IntRange(0, 3).Draw(rt, "depth")
 		asJSON := rapid.Bool().Draw(rt, "json")
 		parts := []string{root, "run" + string(rune('a'+run%26)) + strings.Repeat("x", run/26)}
-		for i := 0; i < depth; i++ {
+		for i := range depth {
 			parts = append(parts, "d"+string(rune('a'+i)))
 		}
 		out := filepath.Join(append(parts, "ovumcy.db")...)

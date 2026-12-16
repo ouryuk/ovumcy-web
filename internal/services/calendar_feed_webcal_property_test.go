@@ -25,6 +25,11 @@ func FuzzWebcalSubscribeURL(f *testing.F) {
 	f.Add("not a url")
 	f.Add("/calendar/feed/TOKEN.ics")
 	f.Add("https://")
+	// A URL that does not parse (an invalid percent escape) and a URL that
+	// carries userinfo: the two refusals the conversion owns besides the
+	// scheme check, seeded so that the ordinary test run exercises them too.
+	f.Add("https://ovumcy.example/calendar/feed/%zzTOKEN.ics")
+	f.Add("https://owner:secret@ovumcy.example/calendar/feed/TOKEN.ics")
 	f.Fuzz(func(t *testing.T, raw string) {
 		got := WebcalSubscribeURL(raw)
 

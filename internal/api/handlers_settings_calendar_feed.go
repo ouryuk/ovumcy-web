@@ -182,7 +182,14 @@ func (handler *Handler) ShowCalendarFeedRevealPage(c fiber.Ctx) error {
 		"Title":               localizedPageTitle(currentMessages(c), "meta.title.calendar_feed", "Ovumcy | Calendar feed"),
 		"CalendarFeedURL":     state.FeedURL,
 		"CalendarFeedRotated": state.Rotated,
-		"HideNavigation":      true,
+		// The webcal:// form of the SAME revealed URL — the one-tap
+		// "subscribe in your calendar app" affordance. It carries the same
+		// secret token as CalendarFeedURL and is shown on the same one-time
+		// reveal, so it adds no second disclosure of the URL. An empty value
+		// means the revealed URL was not a usable http(s) URL, and the template
+		// then renders no link at all.
+		"CalendarFeedWebcalURL": services.WebcalSubscribeURL(state.FeedURL),
+		"HideNavigation":        true,
 	})
 }
 

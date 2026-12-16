@@ -5,6 +5,14 @@
     <p class="journal-muted mt-1 text-sm">{{t .Messages "stats.subtitle"}}</p>
   </div>
 
+  {{/* The calendar subscription lives in Settings, because the subscribe URL
+       is a secret shown exactly once — a stats-page link cannot carry the
+       token, so it points the owner at the section that mints it. */}}
+  <div class="card-quiet text-sm journal-muted">
+    <a class="btn-secondary" href="/settings#calendar-feed">{{t .Messages "stats.calendar_subscribe"}}</a>
+    <p class="journal-muted mt-2 text-xs">{{t .Messages "stats.calendar_subscribe_hint"}}</p>
+  </div>
+
   {{if .ShowPerimenopauseHint}}
   <div class="card-quiet text-sm journal-muted" data-stats-perimenopause-hint>{{t .Messages "stats.perimenopause_hint"}}</div>
   {{end}}

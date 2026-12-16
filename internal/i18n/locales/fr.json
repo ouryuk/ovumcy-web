@@ -440,6 +440,8 @@
   "settings.calendar_feed.reveal.copied": "Lien copié.",
   "settings.calendar_feed.reveal.copy_failed": "Impossible de copier le lien. Copiez-le manuellement.",
   "settings.calendar_feed.reveal.done": "Terminé — retour aux paramètres",
+  "settings.calendar_feed.reveal.subscribe": "S'abonner au calendrier",
+  "settings.calendar_feed.reveal.subscribe_hint": "Ouvre votre application de calendrier et l'abonne à ce flux. Le lien est un secret : quiconque le possède peut voir vos jours prédits.",
   "settings.egress.title": "Données quittant cette instance",
   "settings.egress.subtitle": "Chaque voie par laquelle une information sur votre cycle peut quitter cette instance, et ce que chaque voie peut prouver.",
   "settings.egress.state.section.needs_attention": "Quelque chose ici est stocké mais ne peut pas faire ce qu'il semble faire.",
@@ -686,6 +688,8 @@
 
   "stats.title": "Analyses",
   "stats.subtitle": "Observez comment la durée du cycle, les phases et les symptômes évoluent au fil du temps.",
+  "stats.calendar_subscribe": "S'abonner au calendrier",
+  "stats.calendar_subscribe_hint": "Obtenez dans les paramètres un flux .ics privé et en lecture seule de vos jours prédits.",
   "stats.data_notice": "Les données sont encore limitées. Le tableau se précisera à mesure que vous enregistrerez davantage de cycles.",
   "stats.cycle_stack_title": "Vos derniers cycles, côte à côte",
   "stats.cycle_stack_subtitle": "Une ligne par cycle terminé, à la même échelle : une ligne plus longue est un cycle plus long.",

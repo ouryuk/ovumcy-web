@@ -189,7 +189,7 @@
     </div>
 
     {{/* ---------- calendar (.ics) feed ---------- */}}
-    <div class="space-y-3" data-egress-path="calendar-feed" data-egress-feed-state="{{.Egress.Feed.State}}">
+    <div class="space-y-3" id="calendar-feed" data-egress-path="calendar-feed" data-egress-feed-state="{{.Egress.Feed.State}}">
       <h3 class="field-label"><span aria-hidden="true">{{template "icon" "calendar"}}</span> {{t .Messages "settings.calendar_feed.title"}}</h3>
       <p class="journal-muted text-sm">{{t .Messages "settings.calendar_feed.subtitle"}}</p>
 

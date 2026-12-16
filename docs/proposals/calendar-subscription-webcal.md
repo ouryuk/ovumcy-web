@@ -56,9 +56,9 @@ to the OS calendar app on click.
   `services.WebcalSubscribeURL(raw string) string`: it rewrites **only** the
   scheme (`http`/`https` → `webcal`) and preserves host, path, query and
   fragment verbatim, so the secret token in the path survives untouched. Any
-  other scheme, a URL without a host, or an unparsable URL yields the empty
-  string, and the page then renders no button at all — the conversion never
-  invents a URL.
+  other scheme, a URL without a host, a URL that carries userinfo, or an
+  unparsable URL yields the empty string, and the page then renders no button
+  at all — the conversion never invents a URL.
 * The `webcal://` URL travels in a `data-webcal-url` attribute, not in an
   `href`. Two reasons: `html/template` refuses to emit a scheme it does not
   know in a URL context (a `webcal://` href renders as the `#ZgotmplZ`
@@ -121,7 +121,7 @@ Four new keys in all six locales: `settings.calendar_feed.reveal.subscribe`,
 * `internal/services/calendar_feed_webcal_property_test.go` — a Go native fuzz
   target (`FuzzWebcalSubscribeURL`) over the conversion's universal
   invariants: the result is empty or carries the `webcal` scheme; host, path,
-  query and fragment are preserved verbatim; no userinfo is invented; and the
+  query and fragment are preserved verbatim; no userinfo is carried; and the
   conversion is not re-entrant (a `webcal://` URL converts to the empty
   string, so a caller that loops on it stops instead of minting new URLs).
 * The repository's existing guards cover the rest: the locale key parity and

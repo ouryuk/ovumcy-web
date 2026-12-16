@@ -51,6 +51,12 @@ func WebcalSubscribeURL(raw string) string {
 	if parsed.Host == "" {
 		return ""
 	}
+	// A subscribe URL never carries userinfo. Refusing it here keeps the
+	// rendered link free of a credential-shaped segment, and keeps the
+	// conversion total: a URL with userinfo is not a subscribe URL at all.
+	if parsed.User != nil {
+		return ""
+	}
 
 	parsed.Scheme = webcalScheme
 	return parsed.String()

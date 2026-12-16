@@ -46,7 +46,7 @@ func FuzzWebcalSubscribeURL(f *testing.F) {
 			t.Fatalf("converted URL %q lost its host", got)
 		}
 		if parsed.User != nil {
-			t.Fatalf("converted URL %q invented userinfo", got)
+			t.Fatalf("converted URL %q carries userinfo", got)
 		}
 
 		// The scheme is the ONLY thing that changes. Everything the original

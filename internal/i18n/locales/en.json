@@ -698,6 +698,7 @@
   "settings.error.webhook_test_not_configured": "Save a webhook endpoint before sending a test notification.",
   "settings.error.webhook_test_unreadable": "This instance cannot read the stored endpoint, so no test was sent. Save a new endpoint or withdraw the stored one.",
   "settings.error.webhook_test_failed": "Could not send the test notification. Check the endpoint and try again.",
+  "settings.error.too_many_webhook_tests": "Too many test notifications. Please wait a few minutes and try again.",
   "settings.webhook.title": "Webhook reminders",
   "settings.webhook.subtitle": "Send period and ovulation reminders to your own ntfy, Gotify, or other webhook endpoint.",
   "settings.webhook.url_label": "Webhook URL",

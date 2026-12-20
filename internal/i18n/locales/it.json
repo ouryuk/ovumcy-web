@@ -698,6 +698,7 @@
   "settings.error.webhook_test_not_configured": "Salva un endpoint webhook prima di inviare una notifica di prova.",
   "settings.error.webhook_test_unreadable": "Questa istanza non riesce a leggere l'endpoint salvato, quindi nessun test è stato inviato. Salvane uno nuovo o ritira quello memorizzato.",
   "settings.error.webhook_test_failed": "Impossibile inviare la notifica di prova. Controlla l'endpoint e riprova.",
+  "settings.error.too_many_webhook_tests": "Troppe notifiche di prova. Attendi qualche minuto e riprova.",
   "settings.webhook.title": "Promemoria via webhook",
   "settings.webhook.subtitle": "Invia promemoria di mestruazioni e ovulazione al tuo endpoint ntfy, Gotify o altro webhook.",
   "settings.webhook.url_label": "URL del webhook",

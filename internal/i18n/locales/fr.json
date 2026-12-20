@@ -400,6 +400,7 @@
   "settings.error.webhook_test_not_configured": "Enregistrez une adresse de webhook avant d'envoyer une notification de test.",
   "settings.error.webhook_test_unreadable": "Cette instance ne peut pas lire le point de terminaison enregistré ; aucun test n'a été envoyé. Enregistrez-en un nouveau ou retirez celui qui est stocké.",
   "settings.error.webhook_test_failed": "Impossible d'envoyer la notification de test. Vérifiez le point de terminaison et réessayez.",
+  "settings.error.too_many_webhook_tests": "Trop de notifications de test. Patientez quelques minutes et réessayez.",
   "settings.webhook.title": "Rappels par webhook",
   "settings.webhook.subtitle": "Envoyez des rappels de règles et d'ovulation vers votre propre point de terminaison ntfy, Gotify ou autre webhook.",
   "settings.webhook.url_label": "URL du webhook",

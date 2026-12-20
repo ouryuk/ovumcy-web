@@ -698,6 +698,7 @@
   "settings.error.webhook_test_not_configured": "Guarda un endpoint de webhook antes de enviar una notificación de prueba.",
   "settings.error.webhook_test_unreadable": "Esta instancia no puede leer el endpoint guardado, así que no se envió ninguna prueba. Guarda uno nuevo o retira el guardado.",
   "settings.error.webhook_test_failed": "No se pudo enviar la notificación de prueba. Revisa el endpoint e inténtalo de nuevo.",
+  "settings.error.too_many_webhook_tests": "Demasiadas notificaciones de prueba. Espera unos minutos e inténtalo de nuevo.",
   "settings.webhook.title": "Recordatorios por webhook",
   "settings.webhook.subtitle": "Envía recordatorios de menstruación y ovulación a tu propio endpoint de ntfy, Gotify u otro webhook.",
   "settings.webhook.url_label": "URL del webhook",

@@ -698,6 +698,7 @@
   "settings.error.webhook_test_not_configured": "Speichere zuerst eine Webhook-Adresse, bevor du eine Testbenachrichtigung sendest.",
   "settings.error.webhook_test_unreadable": "Diese Instanz kann den gespeicherten Endpunkt nicht lesen, daher wurde kein Test gesendet. Speichere eine neue Adresse oder entferne die gespeicherte.",
   "settings.error.webhook_test_failed": "Die Testbenachrichtigung konnte nicht gesendet werden. Prüfe den Endpunkt und versuche es erneut.",
+  "settings.error.too_many_webhook_tests": "Zu viele Testbenachrichtigungen. Warte ein paar Minuten und versuche es erneut.",
   "settings.webhook.title": "Webhook-Erinnerungen",
   "settings.webhook.subtitle": "Senden Sie Erinnerungen zu Periode und Eisprung an Ihren eigenen ntfy-, Gotify- oder anderen Webhook-Endpunkt.",
   "settings.webhook.url_label": "Webhook-URL",

@@ -27,6 +27,11 @@ func settingsRateLimitErrorSpec() APIErrorSpec {
 	return settingsFormErrorSpec(fiber.StatusTooManyRequests, APIErrorCategoryRateLimited, "too many requests")
 }
 
+// WebhookTestRateLimitErrorKey is the stable error key the webhook test
+// probe's own limiter answers with, distinct from the /api catch-all's, so a
+// client (and the scope guards) can tell which budget refused the request.
+const WebhookTestRateLimitErrorKey = "too_many_webhook_tests"
+
 func globalRateLimitErrorSpec() APIErrorSpec {
 	return globalErrorSpec(fiber.StatusTooManyRequests, APIErrorCategoryRateLimited, "too many requests")
 }
@@ -46,6 +51,14 @@ func (handler *Handler) RespondAPIRateLimited(c fiber.Ctx) error {
 	default:
 		return handler.respondRateLimitedMappedError(c, globalRateLimitErrorSpec())
 	}
+}
+
+// RespondWebhookTestRateLimited answers the per-IP limiter on the webhook test
+// probe. The button lives on the settings page, so a browser gets the settings
+// form's flash redirect and a JSON client the shared envelope.
+func (handler *Handler) RespondWebhookTestRateLimited(c fiber.Ctx) error {
+	return handler.respondRateLimitedMappedError(c,
+		settingsFormErrorSpec(fiber.StatusTooManyRequests, APIErrorCategoryRateLimited, WebhookTestRateLimitErrorKey))
 }
 
 // RespondCalendarFeedRateLimited answers the per-IP calendar-feed limiter. The

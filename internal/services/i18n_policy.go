@@ -113,6 +113,7 @@ var authErrorTranslationKeys = map[string]string{ // #nosec G101 -- false positi
 	"webhook test not configured":                     "settings.error.webhook_test_not_configured",
 	"webhook test unreadable":                         "settings.error.webhook_test_unreadable",
 	"webhook test failed":                             "settings.error.webhook_test_failed",
+	"too_many_webhook_tests":                          "settings.error.too_many_webhook_tests",
 	"failed to update calendar feed":                  "settings.error.calendar_feed_update_failed",
 	"invalid symptom name":                            "settings.symptoms.error.name_required",
 	"symptom name is required":                        "settings.symptoms.error.name_required",

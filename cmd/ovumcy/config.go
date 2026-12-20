@@ -85,6 +85,14 @@ type rateLimitSettings struct {
 	// docs/security/auth-policy-and-rate-limits.md.
 	CalendarFeedMax    int
 	CalendarFeedWindow time.Duration
+	// WebhookTest caps POST /api/v1/users/current/webhook/test, the one
+	// authenticated route whose every request makes this instance send an
+	// outbound HTTP request to an owner-chosen endpoint. Under the /api budget
+	// alone a single session could fire APIMax deliveries per window at that
+	// endpoint; a person testing a webhook needs a handful. See
+	// docs/security/auth-policy-and-rate-limits.md.
+	WebhookTestMax    int
+	WebhookTestWindow time.Duration
 }
 
 type proxySettings struct {
@@ -198,6 +206,8 @@ func loadRuntimeConfig(location *time.Location) (runtimeConfig, error) {
 			APIWindow:           getEnvDuration("RATE_LIMIT_API_WINDOW", time.Minute),
 			CalendarFeedMax:     getEnvInt("RATE_LIMIT_CALENDAR_FEED_MAX", 20),
 			CalendarFeedWindow:  getEnvDuration("RATE_LIMIT_CALENDAR_FEED_WINDOW", time.Minute),
+			WebhookTestMax:      getEnvInt("RATE_LIMIT_WEBHOOK_TEST_MAX", 10),
+			WebhookTestWindow:   getEnvDuration("RATE_LIMIT_WEBHOOK_TEST_WINDOW", 15*time.Minute),
 		},
 		Proxy:               proxy,
 		AuditLogEnabled:     getEnvBool("AUDIT_LOG_ENABLED", false),

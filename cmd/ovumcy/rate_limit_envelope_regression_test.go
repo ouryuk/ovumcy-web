@@ -114,6 +114,18 @@ var rateLimitSurfaces = []rateLimitSurface{
 		html:         htmlArmFragment,
 	},
 	{
+		// Each probe makes the instance send one outbound request, so it has a
+		// budget of its own ahead of the /api catch-all. A settings form, so a
+		// browser is redirected back to the page with a flash.
+		name:         "webhook test",
+		method:       http.MethodPost,
+		path:         "/api/v1/users/current/webhook/test",
+		key:          api.WebhookTestRateLimitErrorKey,
+		detailTarget: "settings_form",
+		html:         htmlArmRedirect,
+		htmlLocation: "/settings",
+	},
+	{
 		name:         "api catch-all",
 		method:       http.MethodGet,
 		path:         "/api/v1/stats/overview",
@@ -159,6 +171,8 @@ func newRateLimitEnvelopeTestApp(t *testing.T, handler *api.Handler) *fiber.App 
 			APIWindow:            time.Minute,
 			CalendarFeedMax:      1,
 			CalendarFeedWindow:   time.Minute,
+			WebhookTestMax:       1,
+			WebhookTestWindow:    time.Minute,
 		},
 	}, handler)
 }

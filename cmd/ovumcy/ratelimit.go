@@ -150,6 +150,17 @@ func newAPIRateLimitHandler(handler *api.Handler) fiber.Handler {
 	}
 }
 
+func newWebhookTestRateLimitHandler(handler *api.Handler) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		logRateLimitHit(c)
+		handler.LogSecurityEvent(c, "rate_limit", "blocked",
+			api.SecurityEventField{Key: "scope", Value: "settings"},
+			api.SecurityEventField{Key: "reason", Value: api.WebhookTestRateLimitErrorKey},
+		)
+		return handler.RespondWebhookTestRateLimited(c)
+	}
+}
+
 // newCalendarFeedRateLimitHandler is the LimitReached handler for the per-IP
 // calendar-feed limiter. The feed has no UI, so its 429 is never rendered as a
 // page — but it answers through the shared rate-limit envelope like every other

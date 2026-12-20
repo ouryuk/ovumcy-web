@@ -400,6 +400,9 @@ AUDIT_LOG_ENABLED=false
 # a cookieless, unauthenticated polling surface, not on cheap authorized reads.
 # RATE_LIMIT_CALENDAR_FEED_MAX=20
 # RATE_LIMIT_CALENDAR_FEED_WINDOW=1m
+# Webhook test button: each request makes one outbound delivery
+# RATE_LIMIT_WEBHOOK_TEST_MAX=10
+# RATE_LIMIT_WEBHOOK_TEST_WINDOW=15m
 
 # Optional OIDC sign-in / SSO
 # OIDC_ENABLED=true

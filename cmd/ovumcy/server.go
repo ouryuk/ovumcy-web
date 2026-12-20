@@ -245,6 +245,18 @@ func configureFiberMiddleware(app *fiber.App, config runtimeConfig, handler *api
 		KeyGenerator: keyGen,
 		LimitReached: newAPIRateLimitHandler(handler),
 	}))
+	// POST /api/v1/users/current/webhook/test turns each request into one
+	// outbound delivery to the owner's stored endpoint, so the /api budget
+	// below would let one session fire APIMax requests per window at a third
+	// party. It gets a small budget of its own; the /api catch-all still
+	// counts it too.
+	app.Use(limiter.New(limiter.Config{
+		Next:         rateLimitOnlyFor(fiber.MethodPost, "/api/v1/users/current/webhook/test"),
+		Max:          config.RateLimits.WebhookTestMax,
+		Expiration:   config.RateLimits.WebhookTestWindow,
+		KeyGenerator: keyGen,
+		LimitReached: newWebhookTestRateLimitHandler(handler),
+	}))
 	app.Use("/api", limiter.New(limiter.Config{
 		Max:          config.RateLimits.APIMax,
 		Expiration:   config.RateLimits.APIWindow,

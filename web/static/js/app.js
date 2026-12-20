@@ -5932,6 +5932,28 @@
   // The click hands the URL to the OS calendar app. The browser keeps the
   // https copy of the same URL on the page, so the action is an addition to
   // the reveal, never a replacement for it.
+  // Validate a revealed webcal:// subscribe URL before navigating and return
+  // only the scheme-less authority+path remainder so the click handler hands a
+  // literal "webcal://" prefix to window.location.assign. This mirrors the
+  // server-side invariants of services.WebcalSubscribeURL (webcal: scheme,
+  // non-empty host, no userinfo) and prevents DOM text from steering
+  // location.assign into an executable scheme such as javascript: or data:.
+  function safeWebcalSubscribeRemainder(raw) {
+    if (!raw || !/^webcal:\/\//i.test(raw)) {
+      return "";
+    }
+    var parsed;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      return "";
+    }
+    if (parsed.protocol !== "webcal:" || !parsed.host || parsed.username || parsed.password) {
+      return "";
+    }
+    return parsed.host + parsed.pathname + parsed.search + parsed.hash;
+  }
+
   function bindCalendarFeedWebcalLinks() {
     var links = document.querySelectorAll("[data-calendar-feed-webcal]");
     for (var index = 0; index < links.length; index++) {
@@ -5942,12 +5964,13 @@
       link.dataset.calendarFeedWebcalBound = "1";
 
       link.addEventListener("click", function (event) {
-        var url = String(this.getAttribute("data-webcal-url") || "").trim();
-        if (!url) {
+        var raw = String(this.getAttribute("data-webcal-url") || "").trim();
+        var remainder = safeWebcalSubscribeRemainder(raw);
+        if (!remainder) {
           return;
         }
         event.preventDefault();
-        window.location.assign(url);
+        window.location.assign("webcal://" + remainder);
       });
     }
   }

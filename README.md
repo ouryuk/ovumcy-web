@@ -149,7 +149,7 @@ Period and fertile-window predictions in particular are statistical estimates de
 - Predictions for your next period, ovulation, fertile window, and cycle phase.
 - Calendar and statistics views for spotting patterns over the longer term.
 - A clinician visit summary — a dated, printable sheet of your completed cycles for a chosen date range, with typical cycle and period lengths, copyable as plain text. It shows cycle dates and lengths only, never your name or email.
-- Reminders, three ways: an in-app dashboard banner, webhook reminders to your own self-hosted ntfy/Gotify endpoint, and a private, read-only calendar (`.ics`) subscription.
+- Reminders, three ways: an in-app dashboard banner, webhook reminders to your own self-hosted ntfy/Gotify endpoint, and a private, read-only calendar (`.ics`) subscription — with a one-tap **Subscribe in calendar** action on the reveal page and a subscribe link on the Insights page.
 - Install it to your phone's home screen — a web app manifest and install prompt, no service worker or offline cache.
 - CSV and JSON export — for backups, for moving your data, or just for looking back.
 - Optional OIDC sign-in in hybrid or SSO-only mode, with guarded owner auto-provision and provider logout.
@@ -186,7 +186,7 @@ Ovumcy can surface an upcoming period or ovulation estimate through three self-h
 
 - **In-app dashboard banner** — shown automatically; the owner sets how many days ahead it appears (0–14, default 3) from Settings.
 - **Webhook reminders** — the owner points Settings at their own webhook endpoint (a self-hosted ntfy, Gotify, or similar instance); delivery runs via the `ovumcy notify` CLI on your own schedule (cron, systemd timer, Docker one-shot, Task Scheduler) or an optional built-in daily scheduler, off by default (`REMINDER_SCHEDULER_ENABLED`).
-- **Calendar (.ics) subscription** — the owner generates a private, read-only subscribe URL from Settings, shown once, for any calendar app that supports "subscribe by URL."
+- **Calendar (.ics) subscription** — the owner generates a private, read-only subscribe URL from Settings, shown once, for any calendar app that supports "subscribe by URL." The reveal page also offers a one-tap **Subscribe in calendar** action (the same URL in `webcal://` form), and the Insights page links to the subscription.
 
 Every reminder — banner, webhook payload, and calendar feed alike — carries the same medical-safety framing as the rest of the app: these are estimates, not medical advice or a method of contraception.
 
@@ -544,6 +544,8 @@ For bugs and feature requests, open a GitHub issue:
 
 Product planning lives in GitHub Issues and the `Ovumcy Roadmap` project board.
 This README intentionally focuses on functionality that exists today rather than future or commercial roadmap items.
+
+Shipped work is recorded per pull request in [`changelog.d/`](changelog.d/) and folded into [CHANGELOG.md](CHANGELOG.md) at release time; the calendar subscription's one-tap `webcal://` subscribe action is described in [`docs/proposals/calendar-subscription-webcal.md`](docs/proposals/calendar-subscription-webcal.md).
 
 ## License
 

@@ -22,4 +22,5 @@
     bindOnboardingFlows();
     bindRecoveryCodeTools();
     bindRecoveryCodeConfirmForms();
+    bindCalendarFeedWebcalLinks();
   }

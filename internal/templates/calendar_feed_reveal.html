@@ -19,6 +19,23 @@
 
     <div class="recovery-code-box mt-5 break-all" id="calendar-feed-url" data-recovery-code-value data-calendar-feed-url>{{.CalendarFeedURL}}</div>
 
+    {{/* The one-tap subscription action. The webcal:// URL travels in a data
+         attribute rather than in an href: html/template refuses to emit an
+         unknown scheme in a URL context (it would render the "#ZgotmplZ"
+         placeholder), and a data attribute keeps the value inside the ordinary
+         attribute escaper instead of behind a typed template.URL. The browser
+         script hands it to the OS calendar app on click. */}}
+    {{if .CalendarFeedWebcalURL}}
+    <div class="mt-5">
+      <button
+        type="button"
+        class="btn-primary w-full inline-flex justify-center"
+        data-calendar-feed-webcal
+        data-webcal-url="{{.CalendarFeedWebcalURL}}">{{t .Messages "settings.calendar_feed.reveal.subscribe"}}</button>
+      <p class="journal-muted mt-2 text-sm">{{t .Messages "settings.calendar_feed.reveal.subscribe_hint"}}</p>
+    </div>
+    {{end}}
+
     <div class="mt-4 flex flex-wrap gap-2">
       <button type="button" class="btn-secondary" data-recovery-action="copy">{{t .Messages "settings.calendar_feed.reveal.copy"}}</button>
     </div>

@@ -554,8 +554,11 @@ On the Settings page, under **Calendar feed**:
 1. Click **Generate feed link**. Ovumcy creates a private subscribe URL and
    shows it to you **exactly once**, on a dedicated confirmation page — copy
    it immediately, since it cannot be redisplayed later.
-2. Paste that URL into your calendar app's "subscribe to calendar by URL" (or
-   equivalent) feature.
+2. Click **Subscribe in calendar** on that page to hand the URL straight to
+   your calendar app (the same URL in the `webcal://` form), or paste the
+   `https://` URL into your calendar app's "subscribe to calendar by URL" (or
+   equivalent) feature. The Insights page carries a **Subscribe in calendar**
+   link that points at this Settings section.
 3. If you suspect the URL leaked, click **Rotate link** to mint a fresh URL —
    the previous one stops working immediately. To turn the feed off entirely,
    click **Turn off feed** — any previously issued URL then 404s.

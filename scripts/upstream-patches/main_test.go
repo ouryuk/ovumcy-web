@@ -5,28 +5,30 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"pgregory.net/rapid"
 )
 
-// The gate's verdict is a pure function of two sets — the fork-only commits
-// and the ledger's hash keys — so its invariants are pinned as properties over
+// The gate's verdict is a pure function of two lists — the fork-only commits
+// and the parsed ledger rows — so its invariants are pinned as properties over
 // arbitrary inputs rather than against one hand-written repository:
 
-//   1. A listed commit is never reported, an unlisted non-self-describing one
-//      always is, in `git cherry` order.
-//   2. A self-describing commit (ledger, tool, workflow, changelog fragment
-//      only) needs no row; one path outside that set removes the exemption,
-//      unless it is a pointer document and the listing found the ledger named.
-//   3. The ledger parser recovers exactly the backticked hex keys of a
-//      document, whatever else the rows say.
-//   4. A key is accepted at any prefix length from minHashLen to the full SHA
+//   1. A commit with no matching row is reported MISSING, one whose row lists
+//      other paths is reported PATHS, a correct row reports nothing, two rows
+//      for one commit refuse — and nothing is ever reported twice, in order.
+//   2. A key is accepted at any prefix length from minHashLen to the full SHA
 //      and refused one character shorter.
+//   3. The ledger parser recovers exactly the keyed rows (key and paths) of a
+//      document whatever prose surrounds them, and refuses every keyed row
+//      that is malformed: wrong column count, empty Paths or Why, a bad
+//      Upstream cell, a duplicate key.
 //
-// One hermetic end-to-end case then drives the real `git cherry` plumbing
-// against throwaway repositories, in the shape scripts/upstreamsync uses.
+// Hermetic end-to-end cases then drive the real git plumbing: a root commit
+// with content is listed with its paths and must be ledgered, merge commits
+// are listed too, and a PATHS verdict needs the row to match exactly.
 
 const hex = "0123456789abcdef"
 
@@ -38,153 +40,49 @@ func drawHash(t *rapid.T, n int) string {
 	return string(b)
 }
 
-func drawPaths(t *rapid.T) []string {
-	return rapid.SliceOfN(rapid.OneOf(
-		rapid.Just("docs/UPSTREAM-PATCHES.md"),
-		rapid.Just("scripts/upstream-patches/main.go"),
-		rapid.Just(".github/workflows/upstream-patches.yml"),
-		rapid.Just("changelog.d/anything.md"),
-		rapid.Just("internal/services/cycle.go"),
-		rapid.Just("README.md"),
-	), 1, 4).Draw(t, "paths")
+func drawKey(t *rapid.T, sha string) string {
+	return sha[:rapid.IntRange(minHashLen, 40).Draw(t, "keyLen")]
 }
 
-func TestUnledgeredPartition(t *testing.T) {
+func drawPaths(t *rapid.T) []string {
+	n := rapid.IntRange(1, 4).Draw(t, "n")
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("internal/pkg%d/file%d.go", rapid.IntRange(0, 2).Draw(t, "pkg"), rapid.IntRange(0, 3).Draw(t, "file"))
+	}
+	return paths
+}
+
+func TestCheckPartition(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		size := rapid.IntRange(0, 20).Draw(t, "size")
+		size := rapid.IntRange(0, 12).Draw(t, "size")
 		commits := make([]commit, size)
-		listed := []string{}
+		var rows []row
 		var want []string
 		for i := range commits {
-			paths := drawPaths(t)
-			commits[i] = commit{sha: drawHash(t, 40), paths: paths}
-			if isPointerOnly(paths) && !isLedgerOnly(paths) && rapid.Bool().Draw(t, "namesLedger") {
-				commits[i].selfDescribing = true
-			}
-			isListed := rapid.Bool().Draw(t, "listed")
-			if isListed {
-				listed = append(listed, commits[i].sha[:rapid.IntRange(minHashLen, 40).Draw(t, "keyLen")])
-			} else if !commits[i].selfDescribing {
-				want = append(want, commits[i].sha)
+			c := commit{sha: drawHash(t, 40), paths: drawPaths(t)}
+			commits[i] = c
+			switch rapid.IntRange(0, 2).Draw(t, "case") {
+			case 0: // unledgered
+				want = append(want, "MISSING "+c.sha)
+			case 1: // ledgered with the right paths, in any order
+				rows = append(rows, row{key: drawKey(t, c.sha), paths: shuffled(t, c.paths)})
+			case 2: // ledgered with the wrong paths
+				other := drawPaths(t)
+				if samePaths(other, c.paths) {
+					other = append(other, "extra.txt")
+				}
+				rows = append(rows, row{key: drawKey(t, c.sha), paths: other})
+				want = append(want, fmt.Sprintf("PATHS %s: ledger %v, commit %v", c.sha, other, c.paths))
 			}
 		}
-		got, err := unledgered(commits, listed)
+		rows = shuffled(t, rows)
+		got, err := check(commits, rows)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		var gotSHAs []string
-		for _, c := range got {
-			gotSHAs = append(gotSHAs, c.sha)
-		}
-		if strings.Join(gotSHAs, ",") != strings.Join(want, ",") {
-			t.Fatalf("got missing %v, want %v", gotSHAs, want)
-		}
-	})
-}
-
-func TestKeyLengthBoundary(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		sha := drawHash(t, 40)
-		c := []commit{{sha: sha, paths: []string{"internal/services/cycle.go"}}}
-
-		ok := sha[:rapid.IntRange(minHashLen, 40).Draw(t, "keyLen")]
-		if got, err := unledgered(c, []string{ok}); err != nil || len(got) != 0 {
-			t.Fatalf("key %q should ledger %s: %v %v", ok, sha, got, err)
-		}
-		short := sha[:minHashLen-1]
-		if got, err := unledgered(c, []string{short}); err != nil || len(got) != 1 {
-			t.Fatalf("key %q must not ledger %s: %v %v", short, sha, got, err)
-		}
-	})
-}
-
-func TestSelfDescribingExemption(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		paths := drawPaths(t)
-		code, pointer := false, false
-		for _, p := range paths {
-			code = code || p == "internal/services/cycle.go"
-			pointer = pointer || p == "README.md"
-		}
-		ledgerOnly := !code && !pointer
-		pointerOnly := !code
-		if got := isLedgerOnly(paths); got != ledgerOnly {
-			t.Fatalf("isLedgerOnly(%v) = %v, want %v", paths, got, ledgerOnly)
-		}
-		if got := isPointerOnly(paths); got != pointerOnly {
-			t.Fatalf("isPointerOnly(%v) = %v, want %v", paths, got, pointerOnly)
-		}
-		// Nothing touched is no delta, but it is not a pointer commit either.
-		if !isLedgerOnly(nil) || isPointerOnly(nil) {
-			t.Fatalf("an empty path list must be ledger-only and not pointer-only")
-		}
-	})
-}
-
-func TestPatchNamesLedger(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		var patch strings.Builder
-		want := false
-		for range rapid.IntRange(0, 6).Draw(t, "lines") {
-			kind := rapid.IntRange(0, 3).Draw(t, "kind")
-			text := rapid.OneOf(
-				rapid.Just("plain"),
-				rapid.Just("docs/UPSTREAM-PATCHES.md"),
-				rapid.Just("see UPSTREAM-PATCHES.md"),
-			).Draw(t, "text")
-			if kind == 0 && text == "docs/UPSTREAM-PATCHES.md" {
-				want = true
-			}
-			switch kind {
-			case 0:
-				patch.WriteString("+")
-			case 1:
-				patch.WriteString("-")
-			case 2:
-				patch.WriteString(" ")
-			}
-			patch.WriteString(text)
-			patch.WriteByte('\n')
-		}
-		if got := patchNamesLedger(patch.String()); got != want {
-			t.Fatalf("patchNamesLedger = %v, want %v for:\n%s", got, want, patch.String())
-		}
-	})
-}
-
-func TestParseLedgerRecoversKeys(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		size := rapid.IntRange(0, 10).Draw(t, "size")
-		var doc strings.Builder
-		var want []string
-		for range size {
-			key := drawHash(t, rapid.IntRange(minHashLen, 40).Draw(t, "keyLen"))
-			// Keys are matched case-insensitively: the ledger writes lowercase,
-			// and an upper-case key is still that commit.
-			shown := key
-			if rapid.Bool().Draw(t, "upper") {
-				shown = strings.ToUpper(key)
-			}
-			want = append(want, key)
-			fmt.Fprintf(&doc, "| `%s` | 2026-12-21 | subject %d | paths | why | intentional |\n", shown, rapid.Int().Draw(t, "n"))
-		}
-		for range rapid.IntRange(0, 5).Draw(t, "noiseLines") {
-			doc.WriteString(rapid.OneOf(
-				rapid.Just("| no key here | x |"),
-				rapid.Just("`1234567` too short"),
-				rapid.Just("`abcdefghij` not hex"),
-				rapid.Just("# heading"),
-				rapid.Just(""),
-			).Draw(t, "noise"))
-			doc.WriteByte('\n')
-		}
-
-		got, err := parseLedger([]byte(doc.String()))
-		if err != nil {
-			t.Fatalf("parse: %v", err)
-		}
-		if strings.Join(got, ",") != strings.Join(want, ",") {
-			t.Fatalf("got %v, want %v", got, want)
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
 	})
 }
@@ -192,16 +90,111 @@ func TestParseLedgerRecoversKeys(t *testing.T) {
 func TestAmbiguousKeysRefuse(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sha := drawHash(t, 40)
-		n := rapid.IntRange(minHashLen, 40).Draw(t, "a")
-		m := rapid.IntRange(minHashLen, 40).Draw(t, "b")
-		c := []commit{{sha: sha, paths: []string{"internal/services/cycle.go"}}}
-		if n == m {
+		a, b := drawKey(t, sha), drawKey(t, sha)
+		if a == b {
 			t.Skip("identical keys are one entry")
 		}
-		if _, err := unledgered(c, []string{sha[:n], sha[:m]}); err == nil {
+		c := []commit{{sha: sha, paths: drawPaths(t)}}
+		if _, err := check(c, []row{{key: a}, {key: b}}); err == nil {
 			t.Fatalf("two keys matching one commit must refuse")
 		}
 	})
+}
+
+func TestKeyLengthBoundary(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		sha := drawHash(t, 40)
+		paths := drawPaths(t)
+		c := []commit{{sha: sha, paths: paths}}
+
+		if got, _ := check(c, []row{{key: drawKey(t, sha), paths: paths}}); len(got) != 0 {
+			t.Fatalf("a key of %d+ chars should ledger %s: %v", minHashLen, sha, got)
+		}
+		if got, _ := check(c, []row{{key: sha[:minHashLen-1], paths: paths}}); len(got) != 1 {
+			t.Fatalf("a %d-char key must not ledger %s: %v", minHashLen-1, sha, got)
+		}
+	})
+}
+
+func ledgerLine(key, paths, why, up string) string {
+	return fmt.Sprintf("| `%s` | 2026-12-21 | subject | %s | %s | %s |\n", key, paths, why, up)
+}
+
+func TestParseLedgerRecoversRows(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		size := rapid.IntRange(0, 10).Draw(t, "size")
+		var doc strings.Builder
+		var want []row
+		for range size {
+			r := row{key: drawKey(t, drawHash(t, 40)), paths: drawPaths(t)}
+			want = append(want, r)
+			up := intentional
+			if rapid.Bool().Draw(t, "linked") {
+				up = fmt.Sprintf("https://github.com/ovumcy/ovumcy-web/%s/%d", rapid.OneOf(rapid.Just("issues"), rapid.Just("pull")).Draw(t, "kind"), rapid.IntRange(1, 9999).Draw(t, "n"))
+			}
+			doc.WriteString(ledgerLine(r.key, strings.Join(r.paths, "<br>"), "why it stays", up))
+		}
+		for range rapid.IntRange(0, 6).Draw(t, "noise") {
+			doc.WriteString(rapid.OneOf(
+				rapid.Just("| Commit | Date | Subject | Paths | Why | Upstream |"),
+				rapid.Just("|---|---|---|---|---|---|"),
+				rapid.Just("| `1234567` | too short to be a key | x | y | z | w |"),
+				rapid.Just("| `abcdefghij` | not hex | x | y | z | w |"),
+				rapid.Just("Prose mentioning `abcdef1234` in backticks is not a row."),
+				rapid.Just(""),
+			).Draw(t, "line"))
+			doc.WriteByte('\n')
+		}
+
+		got, err := parseLedger([]byte(doc.String()))
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+		if len(got) != len(want) {
+			t.Fatalf("got %d rows, want %d", len(got), len(want))
+		}
+		for i := range want {
+			if got[i].key != want[i].key || !slices.Equal(got[i].paths, want[i].paths) {
+				t.Fatalf("row %d: got %+v, want %+v", i, got[i], want[i])
+			}
+		}
+	})
+}
+
+func TestParseLedgerRefusesMalformedRows(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		key := drawKey(t, drawHash(t, 40))
+		paths := strings.Join(drawPaths(t), " ")
+		var line string
+		switch rapid.IntRange(0, 5).Draw(t, "kind") {
+		case 0: // wrong column count
+			line = fmt.Sprintf("| `%s` | 2026-12-21 | subject | %s | why |\n", key, paths)
+		case 1: // empty paths
+			line = ledgerLine(key, "", "why", intentional)
+		case 2: // empty why
+			line = ledgerLine(key, paths, "  ", intentional)
+		case 3: // upstream is neither a link nor intentional
+			line = ledgerLine(key, paths, "why", "https://github.com/ouryuk/ovumcy-web/pull/1")
+		case 4: // a bare number is not a link
+			line = ledgerLine(key, paths, "why", "#12")
+		case 5: // duplicated key
+			line = ledgerLine(key, paths, "why", intentional) + ledgerLine(key, paths, "why", intentional)
+		}
+		if _, err := parseLedger([]byte(line)); err == nil {
+			t.Fatalf("expected a refusal for:\n%s", line)
+		}
+	})
+}
+
+// shuffled returns a copy of list in a rapid-drawn order (in place, so two
+// equal elements are indistinguishable, as they are to the gate).
+func shuffled[S ~[]E, E any](t *rapid.T, list S) S {
+	out := append(S(nil), list...)
+	for i := len(out) - 1; i > 0; i-- {
+		j := rapid.IntRange(0, i).Draw(t, "swap")
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
 }
 
 // --- hermetic end-to-end -----------------------------------------------------
@@ -228,10 +221,11 @@ func runGit(t testing.TB, dir string, args ...string) string {
 
 func commitFile(t testing.TB, dir, name, content, msg string) string {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+	full := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		t.Fatalf("mkdir for %s: %v", name, err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
 		t.Fatalf("write %s: %v", name, err)
 	}
 	runGit(t, dir, "add", "-A")
@@ -239,89 +233,70 @@ func commitFile(t testing.TB, dir, name, content, msg string) string {
 	return runGit(t, dir, "rev-parse", "HEAD")
 }
 
-func writeLedger(t *testing.T, keys ...string) []byte {
-	t.Helper()
-	var b strings.Builder
-	b.WriteString("| Commit | Why | Upstream |\n|---|---|---|\n")
-	for _, k := range keys {
-		fmt.Fprintf(&b, "| `%s` | fixture | intentional |\n", k)
-	}
-	return []byte(b.String())
-}
-
-// TestGateAgainstRepository drives the real `git cherry` plumbing over a
-// throwaway repository shaped like the fork: of three commits on top of the
-// base, one later lands upstream as an equivalent patch, one is fork-only, and
-// one only maintains the ledger. Only the fork-only commit may ever be
-// reported, and only while it has no row.
+// TestGateAgainstRepository builds a fork whose history is disjoint from
+// upstream's (separate roots), so `upstream..head` lists the root commit and a
+// merge. Both must be ledgered with their exact paths; the root's content must
+// not read as empty.
 func TestGateAgainstRepository(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init", "-q", "-b", "main")
 	runGit(t, dir, "config", "user.name", "Test")
 	runGit(t, dir, "config", "user.email", "test@example.com")
-	commitFile(t, dir, "README.md", "base\n", "base")
-	base := runGit(t, dir, "rev-parse", "HEAD")
 
-	// The fork: an upstreamable patch, a fork-only change, a ledger edit.
-	upstreamable := commitFile(t, dir, "internal/services/cycle.go", "shared\n", "shared fix")
-	forkOnly := commitFile(t, dir, "internal/cli/export.go", "fork\n", "fork feature")
-	ledgerEdit := commitFile(t, dir, "docs/UPSTREAM-PATCHES.md", "| ledger |\n", "ledger")
-	pointer := commitFile(t, dir, "README.md", "base\nsee docs/UPSTREAM-PATCHES.md\n", "pointer")
-	// A pointer document edited without naming the ledger is just a commit.
-	barePointer := commitFile(t, dir, "AGENTS.md", "guide\n", "bare pointer")
-
-	// Canonical upstream independently lands the equivalent patch.
-	runGit(t, dir, "checkout", "-q", "-b", "upstream", base)
-	commitFile(t, dir, "internal/services/cycle.go", "shared\n", "shared fix, upstream")
-	upstream := runGit(t, dir, "rev-parse", "HEAD")
+	root := commitFile(t, dir, "README.md", "fork root\n", "root")
+	side := func() string {
+		runGit(t, dir, "checkout", "-q", "-b", "side", root)
+		return commitFile(t, dir, "internal/side.go", "side\n", "side")
+	}()
 	runGit(t, dir, "checkout", "-q", "main")
+	merge := commitFile(t, dir, "internal/main.go", "main\n", "main change")
+	runGit(t, dir, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+	mergeTip := runGit(t, dir, "rev-parse", "HEAD")
 
-	commits, err := cherry(dir, upstream, "HEAD")
+	// Canonical upstream: an unrelated root of its own.
+	runGit(t, dir, "checkout", "-q", "--orphan", "upstream")
+	runGit(t, dir, "rm", "-rq", "--cached", ".")
+	commitFile(t, dir, "UPSTREAM.md", "upstream root\n", "upstream root")
+	upstream := runGit(t, dir, "rev-parse", "HEAD")
+
+	commits, err := listCommits(dir, upstream, mergeTip)
 	if err != nil {
-		t.Fatalf("cherry: %v", err)
+		t.Fatalf("listCommits: %v", err)
 	}
 	var shas []string
 	for _, c := range commits {
 		shas = append(shas, c.sha)
 	}
-	// base itself is in neither range; the upstreamed commit is `-` and gone.
-	if want := strings.Join([]string{forkOnly, ledgerEdit, pointer, barePointer}, ","); strings.Join(shas, ",") != want {
-		t.Fatalf("cherry listed %v, want [%s] (upstreamable=%s must be `-`)", shas, want, upstreamable)
+	// rev-list order: merge, main change, side, root.
+	if want := strings.Join([]string{mergeTip, merge, side, root}, ","); strings.Join(shas, ",") != want {
+		t.Fatalf("listed %v, want [%s]", shas, want)
 	}
-	for _, tc := range []struct {
-		name    string
-		ledger  []byte
-		want    []string
-		wantErr bool
-	}{
-		{name: "empty ledger reports the fork-only and bare-pointer commits", ledger: writeLedger(t), want: []string{forkOnly, barePointer}},
-		{name: "a row for each clears the gate", ledger: writeLedger(t, forkOnly, barePointer)},
-		{name: "a row for the fork-only commit alone still reports the bare pointer", ledger: writeLedger(t, forkOnly), want: []string{barePointer}},
-		{name: "8-char keys are enough", ledger: writeLedger(t, forkOnly[:8], barePointer[:8])},
-		{name: "two keys for one commit refuse", ledger: writeLedger(t, forkOnly[:8], forkOnly[:12], barePointer), wantErr: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			keys, err := parseLedger(tc.ledger)
-			if err != nil {
-				t.Fatalf("parse ledger: %v", err)
-			}
-			missing, err := unledgered(commits, keys)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatalf("expected a refusal, got %v", missing)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unledgered: %v", err)
-			}
-			var got []string
-			for _, c := range missing {
-				got = append(got, c.sha)
-			}
-			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
-				t.Fatalf("got %v, want %v", got, tc.want)
-			}
-		})
+	bySHA := map[string]commit{}
+	for _, c := range commits {
+		bySHA[c.sha] = c
+	}
+	if got := bySHA[root].paths; !slices.Equal(got, []string{"README.md"}) {
+		t.Fatalf("root commit paths = %v, want [README.md] (--root)", got)
+	}
+	if got := bySHA[mergeTip].paths; !slices.Equal(got, []string{"internal/side.go"}) {
+		t.Fatalf("the merge must list what it brought into main, got %v", got)
+	}
+
+	exact := []row{
+		{key: root[:8], paths: []string{"README.md"}},
+		{key: side, paths: []string{"internal/side.go"}},
+		{key: merge[:12], paths: []string{"internal/main.go"}},
+		{key: mergeTip, paths: []string{"internal/side.go"}},
+	}
+	if got, err := check(commits, exact); err != nil || len(got) != 0 {
+		t.Fatalf("exact ledger: %v %v", got, err)
+	}
+	if got, err := check(commits, exact[:3]); err != nil || len(got) != 1 || got[0] != "MISSING "+mergeTip {
+		t.Fatalf("without the merge row: %v %v", got, err)
+	}
+	wrong := append([]row(nil), exact[:3]...)
+	wrong[1].paths = []string{"internal/side.go", "README.md"}
+	if got, err := check(commits, wrong); err != nil || len(got) != 2 || !strings.HasPrefix(got[1], "PATHS "+side) {
+		t.Fatalf("want MISSING for the merge and PATHS for the side row, got: %v %v", got, err)
 	}
 }

@@ -2,29 +2,26 @@
 // ledger of every commit this fork carries that canonical upstream
 // (ovumcy/ovumcy-web) does not.
 //
-// It lists the commits with `git cherry <upstream> HEAD`: each line is a
-// commit reachable from HEAD but not from upstream, marked `+` when upstream
-// holds no patch-equivalent of it and `-` when it does. Only `+` commits need
-// a ledger row — a `-` commit has already landed upstream in some form and is
-// no longer fork-only state. The gate fails when a `+` commit has no row.
+// It lists the commits with `git rev-list <upstream>..<head>`: every commit
+// reachable from head but not from upstream, merge commits included. Each one
+// needs a ledger row; there is no exemption. A row names the commit by a hash
+// prefix (the ledger writes “ `abcdef12` “), and the gate accepts any prefix
+// of at least minHashLen hexadecimal characters that matches the commit's full
+// SHA. A row is only a row when its Paths cell equals the set of paths the
+// commit changed, its Why cell is not empty, and its Upstream cell is a link
+// into canonical upstream or the literal `intentional`; a keyed line that
+// fails any of these is refused, not counted.
 //
-// A row is keyed by a hash prefix: the ledger writes `abcdef12` and the
-// gate accepts any prefix of at least minHashLen hexadecimal characters that
-// matches the commit's full SHA. A commit cannot contain its own hash, so a
-// commit that touches nothing but the ledger, this tool, its workflow and the
-// changelog fragments is self-describing and needs no row — so is an empty
-// commit, which carries no delta; that is the one exemption, and it is judged
-// on paths, not on author or subject. The documents that route readers to the
-// ledger (ledgerPointers) extend it by one step: a commit may also touch them,
-// provided every one of its other paths is a ledger path and its patch adds a
-// reference to the ledger, so a row can be announced where readers look.
+// A commit cannot contain its own hash, so the commit that lands a ledger row
+// is itself unledgered until the next row names it. That is the intended
+// friction: the gate on main reports it, and the following change adds it.
 //
 // This tool never merges, never pushes and never fetches: the caller resolves
 // the upstream ref (the workflow fetches it into FETCH_HEAD) and passes it in.
 //
 // Exit codes follow scripts/changelogd: 0 pass, 1 the gate itself failing
-// (unledgered commits), 2 tool breakage (git unavailable, unreadable ledger,
-// bad flags, ambiguous hash prefix).
+// (unledgered commits), 2 tool breakage (git unavailable, unreadable or
+// malformed ledger, bad flags, ambiguous hash prefix, unexpected git output).
 package main
 
 import (
@@ -36,6 +33,7 @@ import (
 	"os/exec"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -43,38 +41,28 @@ import (
 // abbreviation is 7; one more leaves room for the repository growing.
 const minHashLen = 8
 
-// selfDescribingPrefixes are the paths a ledger-maintenance commit may touch
-// without needing a row of its own.
-var selfDescribingPrefixes = []string{
-	"docs/UPSTREAM-PATCHES.md",
-	"scripts/upstream-patches/",
-	".github/workflows/upstream-patches.yml",
-	"changelog.d/",
-}
+const (
+	ledgerColumns = 6
+	intentional   = "intentional"
+)
 
-// ledgerPointers are the documents that only route readers to the ledger. A
-// commit may touch them alongside the paths above and still need no row, when
-// its patch adds a line naming the ledger.
-var ledgerPointers = []string{
-	"README.md",
-	"AGENTS.md",
-	"docs/fork-delta.md",
-}
+var (
+	upstreamLink = regexp.MustCompile(`^https://github\.com/ovumcy/ovumcy-web/(issues|pull)/[0-9]+/?$`)
+	fullSHA      = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	ledgerCell   = regexp.MustCompile("^`([0-9a-f]{" + strconv.Itoa(minHashLen) + ",40})`$")
+)
 
-// ledgerName is what a pointer commit's added lines must mention.
-const ledgerName = "docs/UPSTREAM-PATCHES.md"
-
-// ledgerKey matches a hash key as the ledger writes it: backticked hex.
-var ledgerKey = regexp.MustCompile("^[0-9a-f]+$")
-
-// commit is one `git cherry` `+` entry with the paths it touches.
+// commit is one entry of `git rev-list upstream..head` with the paths it
+// changed.
 type commit struct {
 	sha   string
 	paths []string
-	// selfDescribing is settled while listing, where git is at hand: the
-	// commit touches only ledger paths, or only those plus pointer documents
-	// and its patch names the ledger.
-	selfDescribing bool
+}
+
+// row is a parsed ledger row.
+type row struct {
+	key   string
+	paths []string
 }
 
 func main() {
@@ -96,57 +84,95 @@ func run(dir, ledger, upstream, head string) int {
 		fmt.Fprintf(os.Stderr, "upstream-patches: read ledger: %v\n", err)
 		return 2
 	}
-	listed, err := parseLedger(raw)
+	rows, err := parseLedger(raw)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "upstream-patches: %v\n", err)
 		return 2
 	}
 
-	commits, err := cherry(dir, upstream, head)
+	commits, err := listCommits(dir, upstream, head)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "upstream-patches: %v\n", err)
 		return 2
 	}
 
-	missing, err := unledgered(commits, listed)
+	problems, err := check(commits, rows)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "upstream-patches: %v\n", err)
 		return 2
 	}
 
-	fmt.Printf("upstream-patches: %d fork-only commit(s), %d ledgered, %d missing\n",
-		len(commits), len(commits)-len(missing), len(missing))
-	for _, c := range missing {
-		fmt.Printf("  MISSING %s\n", c.sha)
+	fmt.Printf("upstream-patches: %d fork-only commit(s), %d problem(s)\n", len(commits), len(problems))
+	for _, p := range problems {
+		fmt.Printf("  %s\n", p)
 	}
-	if len(missing) > 0 {
+	if len(problems) > 0 {
 		fmt.Fprintf(os.Stderr,
-			"upstream-patches: %d commit(s) absent upstream have no row in %s; add one (path, why, upstream link or 'intentional')\n",
-			len(missing), ledger)
+			"upstream-patches: %d problem(s) against %s; every fork-only commit needs a row (paths, why, upstream link or 'intentional')\n",
+			len(problems), ledger)
 		return 1
 	}
 	return 0
 }
 
-// parseLedger returns every hash key the ledger lists, lower-cased.
-func parseLedger(raw []byte) ([]string, error) {
-	var keys []string
+// parseLedger reads the Commit and Paths columns of every table row and
+// validates Why and Upstream. Prose is ignored; a row whose Commit cell is a
+// keyed hash must be well-formed, or the ledger is refused.
+func parseLedger(raw []byte) ([]row, error) {
+	var rows []row
+	seen := map[string]bool{}
+	line := 0
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for sc.Scan() {
-		for _, field := range strings.Fields(sc.Text()) {
-			if len(field) >= minHashLen+2 && field[0] == '`' && field[len(field)-1] == '`' {
-				key := strings.ToLower(field[1 : len(field)-1])
-				if ledgerKey.MatchString(key) {
-					keys = append(keys, key)
-				}
-			}
+		line++
+		text := strings.TrimSpace(sc.Text())
+		if !strings.HasPrefix(text, "|") {
+			continue
 		}
+		cells := splitRow(text)
+		if len(cells) == 0 {
+			return nil, fmt.Errorf("ledger line %d: empty row", line)
+		}
+		m := ledgerCell.FindStringSubmatch(cells[0])
+		if m == nil {
+			continue
+		}
+		key := m[1]
+		if len(cells) != ledgerColumns {
+			return nil, fmt.Errorf("ledger line %d (%s): got %d columns, want %d", line, key, len(cells), ledgerColumns)
+		}
+		if seen[key] {
+			return nil, fmt.Errorf("ledger line %d: duplicate key %s", line, key)
+		}
+		seen[key] = true
+		paths := strings.Fields(strings.ReplaceAll(cells[3], "<br>", " "))
+		if len(paths) == 0 {
+			return nil, fmt.Errorf("ledger line %d (%s): Paths cell is empty", line, key)
+		}
+		if cells[4] == "" {
+			return nil, fmt.Errorf("ledger line %d (%s): Why cell is empty", line, key)
+		}
+		if up := cells[5]; up != intentional && !upstreamLink.MatchString(up) {
+			return nil, fmt.Errorf("ledger line %d (%s): Upstream cell must be a link into ovumcy/ovumcy-web or %q, got %q", line, key, intentional, up)
+		}
+		rows = append(rows, row{key: key, paths: paths})
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("scan ledger: %w", err)
 	}
-	return keys, nil
+	return rows, nil
+}
+
+// splitRow splits a markdown table row into trimmed cells.
+func splitRow(text string) []string {
+	text = strings.TrimPrefix(text, "|")
+	text = strings.TrimSuffix(text, "|")
+	cells := strings.Split(text, "|")
+	for i := range cells {
+		cells[i] = strings.TrimSpace(cells[i])
+	}
+	return cells
 }
 
 func git(dir string, args ...string) (string, error) {
@@ -161,102 +187,89 @@ func git(dir string, args ...string) (string, error) {
 	return stdout.String(), nil
 }
 
-// cherry lists the `+` commits of `git cherry upstream head` with their paths.
-func cherry(dir, upstream, head string) ([]commit, error) {
-	out, err := git(dir, "cherry", upstream, head)
+// listCommits returns every commit in upstream..head with the paths it
+// changed. Any line of git's output that is not exactly one full SHA is a
+// refusal, never a skip.
+func listCommits(dir, upstream, head string) ([]commit, error) {
+	out, err := git(dir, "rev-list", upstream+".."+head)
 	if err != nil {
 		return nil, err
 	}
 	var commits []commit
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		mark, sha, ok := strings.Cut(line, " ")
-		if !ok {
+	for _, sha := range strings.Split(out, "\n") {
+		if sha == "" {
 			continue
 		}
-		if mark != "+" {
-			continue
+		if !fullSHA.MatchString(sha) {
+			return nil, fmt.Errorf("git rev-list printed %q, want a 40-hex sha", sha)
 		}
-		paths, err := git(dir, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
+		paths, err := changedPaths(dir, sha)
 		if err != nil {
 			return nil, err
 		}
-		c := commit{sha: sha, paths: strings.Fields(paths)}
-		c.selfDescribing = isLedgerOnly(c.paths)
-		if !c.selfDescribing && isPointerOnly(c.paths) {
-			self, err := namesLedger(dir, sha)
-			if err != nil {
-				return nil, err
-			}
-			c.selfDescribing = self
-		}
-		commits = append(commits, c)
+		commits = append(commits, commit{sha: sha, paths: paths})
 	}
 	return commits, nil
 }
 
-// inLedgerPaths reports whether a path belongs to the ledger and its gate.
-func inLedgerPaths(p string) bool {
-	return slices.ContainsFunc(selfDescribingPrefixes, func(prefix string) bool {
-		return p == prefix || strings.HasPrefix(p, prefix)
-	})
-}
-
-// isLedgerOnly reports whether every path belongs to the ledger and its gate.
-// A commit that touches nothing carries no delta and qualifies.
-func isLedgerOnly(paths []string) bool {
-	return !slices.ContainsFunc(paths, func(p string) bool { return !inLedgerPaths(p) })
-}
-
-// isPointerOnly reports whether every path belongs to the ledger or is one of
-// the documents that route readers to it.
-func isPointerOnly(paths []string) bool {
-	return len(paths) > 0 && !slices.ContainsFunc(paths, func(p string) bool {
-		return !inLedgerPaths(p) && !slices.Contains(ledgerPointers, p)
-	})
-}
-
-// namesLedger reports whether a commit's patch adds a line that names the
-// ledger.
-func namesLedger(dir, sha string) (bool, error) {
-	patch, err := git(dir, "diff-tree", "--no-commit-id", "-p", "-r", sha)
+// changedPaths lists what a commit did to the tree. A plain commit is
+// diffed against its parent, with --root so the first commit's delta is seen
+// too (without it a root commit reports no paths and would read as empty). A
+// merge commit is diffed against its first parent, which is what it brought
+// into the line; diff-tree itself shows nothing for a merge.
+func changedPaths(dir, sha string) ([]string, error) {
+	parents, err := git(dir, "rev-list", "--parents", "-1", sha)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	return patchNamesLedger(patch), nil
-}
-
-// patchNamesLedger reports whether any added line of a unified diff names the
-// ledger. Only `+` lines count: removing the pointer is not announcing it, and
-// a context or `-` line that happens to carry the name says nothing new.
-func patchNamesLedger(patch string) bool {
-	for line := range strings.Lines(patch) {
-		if strings.HasPrefix(line, "+") && strings.Contains(line, ledgerName) {
-			return true
+	if fields := strings.Fields(parents); len(fields) > 2 {
+		out, err := git(dir, "diff", "--name-only", fields[1], sha)
+		if err != nil {
+			return nil, err
 		}
+		return strings.Fields(out), nil
 	}
-	return false
+	out, err := git(dir, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(out), nil
 }
 
-// unledgered returns the fork-only commits with no ledger row, in order.
-func unledgered(commits []commit, listed []string) ([]commit, error) {
-	var missing []commit
+// check matches every commit against the ledger. A commit is clean when
+// exactly one row keys it and that row's Paths equal the commit's changed
+// paths. Everything else is a problem string.
+func check(commits []commit, rows []row) ([]string, error) {
+	var problems []string
 	for _, c := range commits {
-		if c.selfDescribing {
-			continue
-		}
-		hits := 0
-		for _, key := range listed {
-			if len(key) >= minHashLen && strings.HasPrefix(c.sha, key) {
-				hits++
+		var hits []row
+		for _, r := range rows {
+			if len(r.key) >= minHashLen && strings.HasPrefix(c.sha, r.key) {
+				hits = append(hits, r)
 			}
 		}
-		switch hits {
+		switch len(hits) {
 		case 0:
-			missing = append(missing, c)
+			problems = append(problems, "MISSING "+c.sha)
 		case 1:
+			if !samePaths(hits[0].paths, c.paths) {
+				problems = append(problems, fmt.Sprintf("PATHS %s: ledger %v, commit %v", c.sha, hits[0].paths, c.paths))
+			}
 		default:
-			return nil, fmt.Errorf("commit %s matches %d ledger keys; make each key unique", c.sha, hits)
+			return nil, fmt.Errorf("commit %s matches %d ledger keys; make each key unique", c.sha, len(hits))
 		}
 	}
-	return missing, nil
+	return problems, nil
+}
+
+// samePaths reports whether two path lists name the same set.
+func samePaths(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	x := append([]string(nil), a...)
+	y := append([]string(nil), b...)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
 }

@@ -2,9 +2,10 @@ name: Upstream patches
 
 # Enforces docs/UPSTREAM-PATCHES.md: every commit the fork carries that
 # canonical upstream (ovumcy/ovumcy-web) does not needs a ledger row.
-# scripts/upstream-patches lists them with `git cherry <upstream> HEAD` and
-# fails when one marked `+` has no row. The upstream tip is fetched read-only
-# into FETCH_HEAD — nothing is merged, nothing is pushed, no tag is touched.
+# scripts/upstream-patches lists them with `git rev-list <upstream>..HEAD` and
+# fails when one has no row, when a row names a path the commit did not
+# change, or when a row breaks the schema; merge commits are listed too. The
+# upstream tip is fetched read-only into FETCH_HEAD — nothing is merged, nothing is pushed, no tag is touched.
 
 on:
   pull_request:
@@ -39,7 +40,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # git cherry walks from HEAD back to the merge-base with upstream.
+          # git rev-list walks from HEAD back to the merge-base with upstream.
           fetch-depth: 0
 
       - name: Setup Go

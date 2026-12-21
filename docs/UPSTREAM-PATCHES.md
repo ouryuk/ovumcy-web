@@ -22,11 +22,16 @@ row, or when a row's Paths do not match the commit.
 
 - **Commit** — a backticked hash prefix of 8–40 hex characters
   (`git rev-parse --short=12 <sha>` gives a good one); any prefix of the
-  commit's full SHA, and it must match exactly one commit.
+  commit's full SHA, and it must match exactly one commit. A pull request
+  row is keyed `#N` instead and covers the squash commit whose subject ends
+  in `(#N)` (or the merge commit `Merge pull request #N from …`).
 - **Paths** — every path the commit changed, space-separated, exactly as
   `git diff-tree --root --name-only -r <sha>` prints for a plain commit and
   `git diff --name-only <sha>^1 <sha>` for a merge. The gate refuses the row
-  when this set differs from the commit's.
+  when this set differs from the commit's. A path is percent-encoded byte by
+  byte outside `A-Za-z0-9._/~-`, so `internal/my file.go` is written
+  `internal/my%20file.go`; a space in a cell therefore only ever separates
+  two paths. Subject and Why escape `\|`, `\\`, `\n`, `\r`, `\t`.
 - **Why** — not empty: what the commit is for and whether the fork keeps it,
   proposes it, or drops it at the next tag merge.
 - **Upstream** — a link into `ovumcy/ovumcy-web` (`issues/N` or `pull/N`) when
@@ -37,25 +42,22 @@ A keyed row that breaks any of these is refused (the gate exits 2), not
 counted; a row with an unknown column count, an empty Paths or Why, or a
 malformed Upstream cell fails the whole ledger. Prose is ignored.
 
-## There are no exemptions
+## What covers a commit
 
-A commit cannot contain its own hash, so the commit that lands a ledger row is
-itself unledgered until the next row names it. The gate reports it (`MISSING`)
-and the following change adds it; that is the intended friction, not a bug.
-Squash merges make this the normal case on `main`: the squash commit is new,
-so the next pull request adds its row.
+A commit passes the gate when any one of these holds:
 
-## Adding a row
+1. A hash-keyed row with exactly its paths.
+2. A `#N` row with exactly its paths, for a squash or merge commit of PR #N.
+3. It changes nothing but this ledger.
+4. It is a merge whose brought-in commits (reachable from its second parent,
+   not from its first) are all covered by 1–3.
 
-```sh
-git fetch --no-tags https://github.com/ovumcy/ovumcy-web.git main
-go run ./scripts/upstream-patches -upstream FETCH_HEAD   # lists MISSING / PATHS
-git show --stat --format='%h %ad %s' --date=short <sha>  # paths for the row
-git rev-parse --short=12 <sha>
-go test ./scripts/upstream-patches/
-```
-
-Then add a row to the table below, oldest first.
+That is the whole policy; there is no exemption list. It lets a complete
+change merge green, which matters because a commit cannot contain its own
+hash: the PR carries its commits' rows in a commit of its own (covered by
+rule 3) and a `#N` row for the squash commit the merge will create
+(rule 2). On `main` afterwards, the squash commit is covered by that row.
+A merge that brings in an unledgered commit is reported `MISSING`.
 
 Seeded from `git log upstream/main..HEAD` and `git rev-list` against canonical
 `main` at `cc1f1033b5f926964917222dcdc5a15e2d947d5c` (2026-12-21): every commit
@@ -63,6 +65,20 @@ of the fork not on upstream, merge commits included, none patch-equivalent to
 an upstream commit. The contribute / keep-local / drop reasoning for the 42
 oldest is in [`fork-delta.md`](fork-delta.md); this ledger supersedes that
 table as the enforced record.
+
+## Adding a row
+
+```sh
+git fetch --no-tags https://github.com/ovumcy/ovumcy-web.git main
+go run ./scripts/upstream-patches -upstream FETCH_HEAD   # lists MISSING / PATHS
+# rows for everything not yet covered, plus the #N row for the squash commit
+go run ./scripts/upstream-patches -upstream FETCH_HEAD -rows -pr-base origin/main -pr <N>
+go test ./scripts/upstream-patches/
+```
+
+Paste the printed rows into the table below, fill in WHY and TODO (an
+upstream link or `intentional`) for each, and commit; that commit touches
+only the ledger, so it needs no row of its own.
 
 ## Ledger
 

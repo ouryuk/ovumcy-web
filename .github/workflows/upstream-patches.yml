@@ -40,6 +40,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull_request checkout of the default ref is GitHub's synthetic
+          # merge commit; check out the branch tip instead. A merge_group
+          # checkout is a synthetic merge too, and is covered as one (rule 4
+          # in docs/UPSTREAM-PATCHES.md).
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
           # git rev-list walks from HEAD back to the merge-base with upstream.
           fetch-depth: 0
 

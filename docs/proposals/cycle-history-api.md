@@ -159,6 +159,12 @@ this host).
 
 ## Next steps
 
-1. **Cycle-comparison view.** Compare cycles side by side — length, ovulation
-   day, period length, logged symptoms — using the same entries as the single
-   source of truth.
+1. **Cycle-comparison view — shipped.** `GET /api/v1/stats/cycles/compare?limit=N`
+   returns the last N completed cycles (6 by default, at most 12) side by side:
+   length, ovulation day, period length, per-symptom logged-day counts, the
+   medians of the compared cycles and a `*_deviates` flag per value more than
+   two days from its median. It is a pure fold over the `BuildCycleHistory`
+   result (`services.CompareRecentCycles`), so the comparison and the history
+   cannot disagree about which cycles exist; no schema change. The stats page
+   renders the same reading as a "Compare recent cycles" table, deviations in
+   bold.

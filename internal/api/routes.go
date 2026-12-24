@@ -143,6 +143,7 @@ func registerV1APIRoutes(app *fiber.App, handler *Handler) {
 	stats.Get("/overview", handler.OwnerOnly, handler.GetStatsOverview)
 	stats.Get("/cycles", handler.OwnerOnly, handler.GetCycleHistory)
 	stats.Get("/cycles/summary", handler.OwnerOnly, handler.GetCycleHistorySummary)
+	stats.Get("/cycles/compare", handler.OwnerOnly, handler.GetCycleComparison)
 
 	exports := v1.Group("/exports", handler.AuthRequired, handler.OwnerOnly)
 	exports.Get("/summary", handler.ExportSummary)

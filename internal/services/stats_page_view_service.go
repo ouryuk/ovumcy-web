@@ -61,16 +61,19 @@ type StatsPageViewData struct {
 	PhaseMoodInsights                 []StatsPhaseMoodInsight
 	PhaseSymptomInsights              []StatsPhaseSymptomInsight
 	Statements                        []StatsStatement
-	HasStatements                     bool
-	HasLastCycleSymptoms              bool
-	HasSymptomPatterns                bool
-	HasRecentCycleFactors             bool
-	HasCycleFactorPatternSummaries    bool
-	HasRecentFactorCycles             bool
-	HasPredictionFactorHint           bool
-	HasCurrentCycleBBTChart           bool
-	HasPhaseMoodInsights              bool
-	HasPhaseSymptomInsights           bool
+	// CycleComparison is the last completed cycles side by side, read off the
+	// same CycleHistory rows the history table on the page shows.
+	CycleComparison                CycleComparison
+	HasStatements                  bool
+	HasLastCycleSymptoms           bool
+	HasSymptomPatterns             bool
+	HasRecentCycleFactors          bool
+	HasCycleFactorPatternSummaries bool
+	HasRecentFactorCycles          bool
+	HasPredictionFactorHint        bool
+	HasCurrentCycleBBTChart        bool
+	HasPhaseMoodInsights           bool
+	HasPhaseSymptomInsights        bool
 	// ShowIrregularityNotice gates both the irregularity notice and the
 	// irregular-mode recommendation in the stats template: they are two
 	// strings shown under one condition (was two always-equal fields).
@@ -106,6 +109,9 @@ type statsOwnerInsightsViewData struct {
 	phaseSymptomInsights    []StatsPhaseSymptomInsight
 	statements              []StatsStatement
 	hasPhaseSymptomInsights bool
+	// symptomByID is the owner's catalogue the phase counters read, left here
+	// so a later reader on the same page needs no second fetch.
+	symptomByID map[uint]models.SymptomType
 }
 
 func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *models.User, language string, cycleLabelPattern string, now time.Time, location *time.Location, maxTrendPoints int) (StatsPageViewData, error) {
@@ -149,6 +155,9 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	predictionDisabled := cycleContext.PredictionDisabled
 	isIrregularMode := isStatsIrregularMode(user)
 	isOwner := IsOwnerUser(user)
+	// One history read feeds both the list and the side-by-side comparison
+	// below it, so the two tables cannot disagree about which cycles exist.
+	cycleHistory := buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location)
 	predictionSampleCount, predictionSampleUsesRecentWindow, predictionReliabilityLabelKey, predictionReliabilityHintKey, showPredictionReliability := buildStatsPredictionReliability(user, baseData.flags, baseData.stats)
 	cycleFactorExplanation, hasCycleFactorExplanation := buildStatsCycleFactorExplanation(user, baseData.logs, baseData.stats, now, location)
 	predictionExplanation := BuildOwnerPredictionExplanation(user, cycleContext, hasCycleFactorExplanation && len(cycleFactorExplanation.HintFactorKeys) > 0)
@@ -168,7 +177,8 @@ func (service *StatsService) BuildStatsPageViewData(ctx context.Context, user *m
 	sparkline := BuildStatsSparkline(user, baseData.logs, buildCompletedCycleSpans(baseData.logs, location), language)
 
 	return StatsPageViewData{
-		CycleHistory:                        buildCycleHistoryFromLogs(user, baseData.logs, baseData.stats, now, location),
+		CycleHistory:                        cycleHistory,
+		CycleComparison:                     CompareRecentCycles(cycleHistory, baseData.logs, ownerInsights.symptomByID, location, CycleComparisonDefaultLimit),
 		Stats:                               publishedStats,
 		ChartData:                           baseData.chartData,
 		ChartBaseline:                       baseData.chartBaseline,
@@ -305,6 +315,7 @@ func (service *StatsService) buildOwnerStatsInsights(ctx context.Context, user *
 	if err != nil {
 		return statsOwnerInsightsViewData{}, fmt.Errorf("%w: %v", ErrStatsPageViewLoadSymptoms, err)
 	}
+	insights.symptomByID = symptomByID
 	completedCycles := buildCompletedCycleSpans(logs, location)
 	insights.cycleRibbon = buildStatsCycleRibbon(user, stats, logs, completedCycles)
 	insights.lastCycleSymptoms = buildLastCycleSymptomCounts(language, logs, completedCycles, symptomByID, location)

@@ -673,6 +673,57 @@
   {{end}}
 
   {{if .IsOwner}}
+    {{/* The side-by-side reading of the last completed cycles. Every row is one
+         of the history entries above (the same CycleHistory result, read
+         through CompareRecentCycles), measured against the median of the rows
+         shown. A value more than two days from its median is set in bold — a
+         reading aid for spotting an outlier, never a finding. */}}
+    {{with .CycleComparison}}
+    {{if .Cycles}}
+    <section class="card p-4 sm:p-5 space-y-4 reveal">
+      <div>
+        <h2 class="journal-subtitle">{{t $.Messages "stats.cycle_compare_title"}}</h2>
+        <p id="stats-cycle-compare-summary" class="journal-muted mt-1 text-sm">{{t $.Messages "stats.cycle_compare_subtitle"}}</p>
+      </div>
+      <div class="chart-table-scroll">
+        <table class="chart-table" aria-describedby="stats-cycle-compare-summary">
+          <thead>
+            <tr>
+              <th scope="col">{{t $.Messages "stats.cycle_history_start"}}</th>
+              <th scope="col">{{t $.Messages "stats.cycle_compare_length"}}</th>
+              <th scope="col">{{t $.Messages "stats.cycle_compare_ovulation_day"}}</th>
+              <th scope="col">{{t $.Messages "stats.cycle_compare_period"}}</th>
+              <th scope="col">{{t $.Messages "stats.cycle_compare_symptoms"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Cycles}}
+            <tr>
+              <td>{{formatLocalizedDate $.Lang .Start "display"}}</td>
+              <td{{if .LengthDeviates}} class="font-semibold"{{end}}>{{.Length}} {{t $.Messages "common.days_short"}}</td>
+              <td{{if .OvulationDayDeviates}} class="font-semibold"{{end}}>{{if gt .OvulationDay 0}}{{printf (t $.Messages "stats.cycle_compare_day_n") .OvulationDay}}{{else}}{{t $.Messages "stats.cycle_history_none"}}{{end}}</td>
+              <td{{if .PeriodLengthDeviates}} class="font-semibold"{{end}}>{{if gt .PeriodLength 0}}{{.PeriodLength}} {{t $.Messages "common.days_short"}}{{else}}&mdash;{{end}}</td>
+              <td>{{range $index, $count := .SymptomCounts}}{{if $index}}, {{end}}{{$count.Name}}: {{$count.Days}} {{t $.Messages "common.days_short"}}{{else}}&mdash;{{end}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{{t $.Messages "stats.cycle_compare_median"}}</th>
+              <td>{{if gt .MedianLength 0}}{{.MedianLength}} {{t $.Messages "common.days_short"}}{{else}}&mdash;{{end}}</td>
+              <td>{{if gt .MedianOvulationDay 0}}{{printf (t $.Messages "stats.cycle_compare_day_n") .MedianOvulationDay}}{{else}}&mdash;{{end}}</td>
+              <td>{{if gt .MedianPeriodLength 0}}{{.MedianPeriodLength}} {{t $.Messages "common.days_short"}}{{else}}&mdash;{{end}}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+    {{end}}
+    {{end}}
+  {{end}}
+
+  {{if .IsOwner}}
   <p class="journal-muted text-sm" data-stats-prediction-disclaimer>{{t .Messages "medical.disclaimer"}}</p>
   {{end}}
 </section>

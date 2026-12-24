@@ -137,6 +137,16 @@ components:
       schema:
         type: string
         format: date
+    CycleComparisonLimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: How many of the most recent completed cycles to compare. Defaults to 6 and is clamped to 12.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 12
+        default: 6
     ToQuery:
       name: to
       in: query
@@ -1105,6 +1115,116 @@ components:
           description: At most the last six completed cycles, oldest first. Empty (not null) when cycle_count is 0.
           maxItems: 6
           items: { $ref: '#/components/schemas/CycleHistoryTrendPoint' }
+      additionalProperties: false
+
+    CycleSymptomCount:
+      type: object
+      description: The number of days of one compared cycle on which the owner's symptom was logged.
+      required:
+        - symptom_id
+        - name
+        - days
+      properties:
+        symptom_id:
+          type: integer
+          minimum: 1
+          description: ID of the owner's symptom, as `/api/v1/symptoms` publishes it.
+        name:
+          type: string
+          description: The symptom's name as the owner recorded it.
+        days:
+          type: integer
+          minimum: 1
+          description: Days of the cycle on which the symptom was logged. A day counts once.
+      additionalProperties: false
+
+    CycleComparisonEntry:
+      type: object
+      description: One compared completed cycle.
+      required:
+        - start_date
+        - end_date
+        - length_days
+        - ovulation_day
+        - ovulation_confirmed
+        - ovulation_estimated
+        - period_length_days
+        - symptom_counts
+        - length_deviates
+        - ovulation_day_deviates
+        - period_length_deviates
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day of the cycle, as `CycleHistoryEntry.start_date`.
+        end_date:
+          type: string
+          format: date
+          description: Last day of the cycle, the day before the next observed start.
+        length_days:
+          type: integer
+          description: Calendar days from start_date to the next observed start; equals `CycleHistoryEntry.length`.
+        ovulation_day:
+          type: [integer, "null"]
+          minimum: 1
+          description: Cycle day of the ovulation (1 is the cycle's first day); null when neither source can place one.
+        ovulation_confirmed:
+          type: boolean
+          description: The ovulation day is inferred from the owner's recorded BBT shift. Always false when ovulation_day is null.
+        ovulation_estimated:
+          type: boolean
+          description: The ovulation day is the length-based model estimate. Always false when ovulation_day is null.
+        period_length_days:
+          type: integer
+          minimum: 0
+          description: Consecutive period days from the cycle start; 0 when the start day is not a period day.
+        symptom_counts:
+          type: array
+          description: Symptoms logged in this cycle with their day counts, oldest ID first. Empty (not null) when none were logged.
+          items: { $ref: '#/components/schemas/CycleSymptomCount' }
+        length_deviates:
+          type: boolean
+          description: length_days sits more than two days from median_length_days.
+        ovulation_day_deviates:
+          type: boolean
+          description: ovulation_day sits more than two days from median_ovulation_day. Always false when ovulation_day is null.
+        period_length_deviates:
+          type: boolean
+          description: period_length_days sits more than two days from median_period_length_days. Always false when period_length_days is 0.
+      additionalProperties: false
+
+    CycleComparison:
+      type: object
+      description: |
+        The last completed cycles side by side. The medians are taken over
+        `cycles` only. The field set never changes with the data: an empty
+        history is the same object with an empty `cycles` and null medians.
+      required:
+        - cycles
+        - median_length_days
+        - median_ovulation_day
+        - median_period_length_days
+        - limit
+      properties:
+        cycles:
+          type: array
+          description: At most `limit` of the most recent completed cycles, oldest first.
+          items: { $ref: '#/components/schemas/CycleComparisonEntry' }
+        median_length_days:
+          type: [integer, "null"]
+          description: Median of the compared cycles' length_days; null when there is no compared cycle.
+        median_ovulation_day:
+          type: [integer, "null"]
+          description: Median of the compared cycles' ovulation_day, over the cycles that have one; null when none does.
+        median_period_length_days:
+          type: [integer, "null"]
+          description: Median of the compared cycles' period_length_days; null when no compared cycle has a period day.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: The window the comparison applied, after defaulting and clamping.
       additionalProperties: false
 
     CycleHistoryTrendPoint:
@@ -2297,6 +2417,45 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CycleHistorySummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/stats/cycles/compare:
+    get:
+      tags: [stats]
+      summary: The signed-in user's last completed cycles side by side.
+      description: |
+        The last few completed cycles compared on length, ovulation day,
+        period length and logged symptom counts. Every cycle is one of the
+        entries `/api/v1/stats/cycles` lists — the same observed starts, the
+        same ovulation source — so the comparison and the history cannot
+        disagree about which cycles exist. Dates are calendar days in the
+        user's timezone.
+
+        `ovulation_day` is the cycle day of the ovulation (1 is the cycle's
+        first day), null when the cycle has no placed ovulation.
+        `symptom_counts` lists, for each of the owner's symptoms logged in the
+        cycle, the number of days it was logged on; a day counts once.
+
+        The medians are taken over the compared cycles only, and a
+        `*_deviates` flag is true when that cycle's value sits more than two
+        days from its median. They are reading aids for spotting an outlier,
+        not a medical finding. A median is null when no compared cycle has
+        that value.
+
+        `?limit=N` selects how many of the most recent cycles are compared:
+        6 by default, at most 12. An unset, zero, negative or unparseable
+        limit is the default and a larger one is clamped, so the parameter
+        never produces an error. An owner with no completed cycles receives an
+        empty `cycles` array with null medians, not an error.
+      parameters:
+        - $ref: '#/components/parameters/CycleComparisonLimitQuery'
+      responses:
+        '200':
+          description: Cycle comparison payload, oldest compared cycle first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CycleComparison' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }

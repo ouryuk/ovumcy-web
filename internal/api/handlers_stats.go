@@ -94,3 +94,28 @@ func (handler *Handler) GetCycleHistorySummary(c fiber.Ctx) error {
 
 	return c.JSON(newCycleHistorySummaryResponse(summary))
 }
+
+// GetCycleComparison publishes the owner's last completed cycles side by side
+// — length, ovulation day, period length and logged symptom counts per cycle,
+// each measured against the median of the compared cycles.
+//
+// It is the same BuildCycleHistory result /api/v1/stats/cycles lists, read
+// through services.CompareRecentCycles, so the comparison can never describe a
+// cycle the history does not. `?limit=N` selects how many of the most recent
+// cycles are compared; an unset or invalid limit is the default and a large
+// one is clamped, so the parameter never turns the read into an error.
+func (handler *Handler) GetCycleComparison(c fiber.Ctx) error {
+	user, ok := currentUser(c)
+	if !ok {
+		return handler.respondMappedError(c, unauthorizedErrorSpec())
+	}
+
+	location := handler.requestLocation(c)
+	now := time.Now().In(location)
+	comparison, err := handler.statsService.BuildCycleComparison(c.Context(), user, now, location, parseCycleComparisonLimit(c))
+	if err != nil {
+		return handler.respondMappedError(c, statsFetchErrorSpec())
+	}
+
+	return c.JSON(newCycleComparisonResponse(comparison))
+}

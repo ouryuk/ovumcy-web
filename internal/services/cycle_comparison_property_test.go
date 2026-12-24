@@ -1,6 +1,8 @@
 package services
 
 import (
+	"context"
+	"errors"
 	"math/rand"
 	"reflect"
 	"sort"
@@ -267,6 +269,93 @@ func TestCompareRecentCyclesWithoutCatalogueOrLogsProperty(t *testing.T) {
 					t.Fatalf("an empty comparison has medians %d/%d/%d", got.MedianLength, got.MedianOvulationDay, got.MedianPeriodLength)
 				}
 			}
+		}
+	})
+}
+
+// TestBuildCycleComparisonFailureProperty pins the fallible shape of the
+// service read: a caller who is not the owner gets an empty comparison with
+// the normalised window and no repository read, whatever the limit; an owner
+// whose day read fails gets the error and an empty comparison; and only once
+// the days are read does the catalogue read run, whose error is also passed
+// through. No path ever returns a nil cycle slice on the non-owner branch.
+func TestBuildCycleComparisonFailureProperty(t *testing.T) {
+	dayErr := errors.New("database down")
+	symptomErr := errors.New("catalogue unavailable")
+	now := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+
+	rapid.Check(t, func(t *rapid.T) {
+		dayReader := &stubStatsDayReader{logsForRange: []models.DailyLog{
+			{UserID: 3, Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), IsPeriod: true, CycleStart: true},
+			{UserID: 3, Date: time.Date(2026, 1, 29, 0, 0, 0, 0, time.UTC), IsPeriod: true, CycleStart: true},
+		}}
+		if rapid.Bool().Draw(t, "dayFailure") {
+			dayReader.rangeErr = dayErr
+		}
+		symptomReader := &stubStatsSymptomReader{}
+		if rapid.Bool().Draw(t, "symptomFailure") {
+			symptomReader.err = symptomErr
+		}
+		limit := rapid.IntRange(-3, CycleComparisonMaxLimit+4).Draw(t, "limit")
+		// A nil location must read as UTC, so every published calendar day is
+		// in UTC — never in the process's local zone.
+		var location *time.Location
+		if rapid.Bool().Draw(t, "nilLocation") {
+			location = nil
+		} else {
+			location = time.UTC
+		}
+		service := NewStatsService(dayReader, symptomReader)
+
+		var user *models.User
+		switch rapid.IntRange(0, 2).Draw(t, "caller") {
+		case 0:
+			user = nil
+		case 1:
+			user = &models.User{ID: 3, Role: "viewer"}
+		default:
+			user = cycleHistoryOwner(3, false)
+		}
+
+		got, err := service.BuildCycleComparison(context.Background(), user, now, location, limit)
+		if user == nil || !IsOwnerUser(user) {
+			if err != nil || got.Cycles == nil || len(got.Cycles) != 0 || got.Limit != normalizeCycleComparisonLimit(limit) {
+				t.Fatalf("non-owner got %+v, %v; want an empty comparison with the normalised window and no error", got, err)
+			}
+			if dayReader.gotRangeOwner != 0 || symptomReader.gotSymptomOwner != 0 {
+				t.Fatal("a non-owner read reached the repositories")
+			}
+			return
+		}
+
+		if dayReader.rangeErr != nil {
+			if !errors.Is(err, dayErr) {
+				t.Fatalf("day read error = %v, want %v", err, dayErr)
+			}
+		} else if symptomReader.err != nil {
+			if !errors.Is(err, symptomErr) {
+				t.Fatalf("symptom read error = %v, want %v", err, symptomErr)
+			}
+			if dayReader.gotRangeOwner != user.ID || symptomReader.gotSymptomOwner != user.ID {
+				t.Fatal("the failing reads were not scoped to the owner")
+			}
+		} else {
+			if err != nil || got.Cycles == nil || got.Limit != normalizeCycleComparisonLimit(limit) {
+				t.Fatalf("healthy read got %+v, %v; want a non-nil comparison with the normalised window", got, err)
+			}
+			if dayReader.gotRangeOwner != user.ID || symptomReader.gotSymptomOwner != user.ID {
+				t.Fatal("the healthy reads were not scoped to the owner")
+			}
+			if location == nil {
+				for index, item := range got.Cycles {
+					if item.Start.Location() != time.UTC || item.End.Location() != time.UTC {
+						t.Fatalf("cycle %d is in %v/%v; a nil location must read as UTC", index, item.Start.Location(), item.End.Location())
+					}
+				}
+			}
+		}
+		if err != nil && (got.Cycles != nil || got.Limit != 0) {
+			t.Fatalf("error path returned %+v; the API would publish a half comparison", got)
 		}
 	})
 }

@@ -107,7 +107,7 @@ func (handler *Handler) GetCycleHistorySummary(c fiber.Ctx) error {
 func (handler *Handler) GetCycleComparison(c fiber.Ctx) error {
 	user, ok := currentUser(c)
 	if !ok {
-		return handler.respondMappedError(c, unauthorizedErrorSpec())
+		return handler.respondMappedError(c, unauthorizedErrorSpec()) // codecov:ignore -- unreachable: the auth middleware rejects an anonymous request before this handler runs
 	}
 
 	location := handler.requestLocation(c)

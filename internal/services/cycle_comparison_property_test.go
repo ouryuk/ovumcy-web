@@ -287,12 +287,18 @@ func TestBuildCycleComparisonFailureProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		dayReader := &stubStatsDayReader{logsForRange: []models.DailyLog{
 			{UserID: 3, Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), IsPeriod: true, CycleStart: true},
+			{UserID: 3, Date: time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC), SymptomIDs: []uint{1}},
 			{UserID: 3, Date: time.Date(2026, 1, 29, 0, 0, 0, 0, time.UTC), IsPeriod: true, CycleStart: true},
 		}}
 		if rapid.Bool().Draw(t, "dayFailure") {
 			dayReader.rangeErr = dayErr
 		}
-		symptomReader := &stubStatsSymptomReader{}
+		// A healthy catalogue is drawn too, so the owner read also walks the
+		// catalogue map it counts symptoms from.
+		symptomReader := &stubStatsSymptomReader{symptoms: []models.SymptomType{
+			{ID: 1, UserID: 3, Name: "cramps"},
+			{ID: 2, UserID: 3, Name: "bloating"},
+		}}
 		if rapid.Bool().Draw(t, "symptomFailure") {
 			symptomReader.err = symptomErr
 		}

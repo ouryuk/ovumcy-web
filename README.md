@@ -148,6 +148,7 @@ Period and fertile-window predictions in particular are statistical estimates de
 - Your own custom symptoms — create, rename, hide, or restore them, and past entries stay intact through all of it.
 - Predictions for your next period, ovulation, fertile window, and cycle phase.
 - Calendar and statistics views for spotting patterns over the longer term.
+- A **Compare recent cycles** table on the Insights page — your last completed cycles side by side with cycle length, ovulation day, period length, and per-symptom logged-day counts, with medians and deviations in bold, served by `GET /api/v1/stats/cycles/compare`. The deviations are reading aids for spotting patterns, not medical findings.
 - A clinician visit summary — a dated, printable sheet of your completed cycles for a chosen date range, with typical cycle and period lengths, copyable as plain text. It shows cycle dates and lengths only, never your name or email.
 - Reminders, three ways: an in-app dashboard banner, webhook reminders to your own self-hosted ntfy/Gotify endpoint, and a private, read-only calendar (`.ics`) subscription — with a one-tap **Subscribe in calendar** action on the reveal page and a subscribe link on the Insights page.
 - Install it to your phone's home screen — a web app manifest and install prompt, no service worker or offline cache.

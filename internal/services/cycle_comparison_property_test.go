@@ -230,10 +230,10 @@ func TestCompareRecentCyclesProperty(t *testing.T) {
 			if item.LengthDeviates != (got.MedianLength > 0 && absInt(item.Length-got.MedianLength) > cycleComparisonDeviationDays) {
 				t.Fatalf("cycle %d length deviation = %v", index, item.LengthDeviates)
 			}
-			if item.OvulationDayDeviates != (item.OvulationDay > 0 && absInt(item.OvulationDay-got.MedianOvulationDay) > cycleComparisonDeviationDays) {
+			if item.OvulationDayDeviates != (got.MedianOvulationDay > 0 && item.OvulationDay > 0 && absInt(item.OvulationDay-got.MedianOvulationDay) > cycleComparisonDeviationDays) {
 				t.Fatalf("cycle %d ovulation deviation = %v", index, item.OvulationDayDeviates)
 			}
-			if item.PeriodLengthDeviates != (item.PeriodLength > 0 && absInt(item.PeriodLength-got.MedianPeriodLength) > cycleComparisonDeviationDays) {
+			if item.PeriodLengthDeviates != (got.MedianPeriodLength > 0 && item.PeriodLength > 0 && absInt(item.PeriodLength-got.MedianPeriodLength) > cycleComparisonDeviationDays) {
 				t.Fatalf("cycle %d period deviation = %v", index, item.PeriodLengthDeviates)
 			}
 		}

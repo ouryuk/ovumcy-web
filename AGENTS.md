@@ -18,6 +18,10 @@ Self-hosted cycle-tracking web app: Go 1.27.5 backend (Fiber v3, GORM with Postg
 - **Verification policy:** no new example-based unit tests or new e2e tests; universal invariants get Go native fuzz tests (`func FuzzX`) or property tests; keep existing Playwright e2e & boundary suites intact.
 - **Discipline:** minimal scoped diffs; conventional commits; terse factual replies.
 
+## Completion
+1. Run `scripts/agent-gate.sh` (`--fast` skips behavioral): bundle sync (`npm run build` + `web/static/` clean), `gofmt`, `go vet`, `deadcode`, `scripts/archcheck`, `go build ./...`, `npm run lint`, then `npm run test:unit` + targeted Go guard suites (`internal/{security,i18n,httpx}`). Baseline: `golangci-lint`/`staticcheck` and full `go test ./...` run in GitHub Actions `ci.yml` (host `~/go/bin` analyzers lag `go 1.27.5` export data).
+2. Run the `diff-review` skill (`~/.agents/skills/diff-review/SKILL.md`) in a fresh session, diff-only.
+
 ## Layout
 - `cmd/ovumcy/` — entry point (`go run ./cmd/ovumcy` to run locally)
 - `internal/` — `api`, `bootstrap`, `cli`, `db`, `httpx`, `i18n`, `models`, `reminders`, `security`, `services`, `templates`, `testdb`

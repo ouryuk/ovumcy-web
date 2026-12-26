@@ -1,0 +1,64 @@
+name: Upstream patches
+
+# Enforces docs/UPSTREAM-PATCHES.md: every commit the fork carries that
+# canonical upstream (ovumcy/ovumcy-web) does not needs a ledger row.
+# scripts/upstream-patches lists them with `git rev-list <upstream>..HEAD` and
+# fails when one has no row, when a row names a path the commit did not
+# change, or when a row breaks the schema; merge commits are listed too. The
+# upstream tip is fetched read-only into FETCH_HEAD — nothing is merged, nothing is pushed, no tag is touched.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  # Merge-queue validation runs: every workflow that owns a status check must
+  # also report on merge_group, or a queued merge waits forever.
+  merge_group:
+  schedule:
+    # Weekly: upstream moves without us, and a `-` row may become redundant.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_URL: https://github.com/ovumcy/ovumcy-web.git
+  UPSTREAM_BRANCH: main
+
+jobs:
+  # The job id is the status-check context name; keep it stable.
+  upstream-patches-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull_request checkout of the default ref is GitHub's synthetic
+          # merge commit; check out the branch tip instead. A merge_group
+          # checkout is a synthetic merge too, and is covered as one (rule 4
+          # in docs/UPSTREAM-PATCHES.md).
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          # git rev-list walks from HEAD back to the merge-base with upstream.
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fetch canonical upstream (read-only)
+        run: git fetch --no-tags "$UPSTREAM_URL" "$UPSTREAM_BRANCH"
+
+      - name: Check the ledger
+        run: go run ./scripts/upstream-patches -upstream FETCH_HEAD
+
+      - name: Test the gate
+        run: go test ./scripts/upstream-patches/

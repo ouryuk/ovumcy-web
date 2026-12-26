@@ -25,6 +25,10 @@ Remote *names* are per-clone git configuration, not repository content: run `git
 
 No commit listed here is reverted or rewritten; nothing changed in the last 30 days is touched by this document. It classifies only.
 
+> This is the 2026-11-30 snapshot. The enforced, current record of fork-only commits is
+> [`UPSTREAM-PATCHES.md`](UPSTREAM-PATCHES.md), checked by CI; this document keeps the
+> contribute / keep-local / drop reasoning for the 42 commits it classified.
+
 ## Classification
 
 Each commit is classed as:

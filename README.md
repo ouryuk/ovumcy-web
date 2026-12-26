@@ -548,6 +548,8 @@ This README intentionally focuses on functionality that exists today rather than
 
 Shipped work is recorded per pull request in [`changelog.d/`](changelog.d/) and folded into [CHANGELOG.md](CHANGELOG.md) at release time; the calendar subscription's one-tap `webcal://` subscribe action is described in [`docs/proposals/calendar-subscription-webcal.md`](docs/proposals/calendar-subscription-webcal.md).
 
+This repository is a fork of `ovumcy/ovumcy-web`. Every commit it carries that canonical upstream does not is ledgered in [`docs/UPSTREAM-PATCHES.md`](docs/UPSTREAM-PATCHES.md), and CI fails when one is missing a row; no upstream tag is merged without it.
+
 ## License
 
 Copyright (C) 2026 Ovumcy Contributors.

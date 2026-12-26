@@ -10,6 +10,7 @@ Self-hosted cycle-tracking web app: Go 1.27.5 backend (Fiber v3, GORM with Postg
   - scoped vet past `node_modules/`, where a vendored JS dep ships a `.go` file: `go vet ./cmd/... ./internal/... ./migrations/... ./scripts/... ./web/...`
   - `go build ./...`
   - targeted tests only while iterating: `go test ./internal/<pkg>/...` (narrow further with `-run TestName`)
+- **Fork ledger:** this repo is a fork; every commit not on canonical upstream (`ovumcy/ovumcy-web` `main`) needs a row in `docs/UPSTREAM-PATCHES.md` (path, why, upstream link or `intentional`). Check with `git fetch --no-tags https://github.com/ovumcy/ovumcy-web.git main && go run ./scripts/upstream-patches -upstream FETCH_HEAD`; the `upstream-patches-ledger` CI job fails on a missing row. Never merge an upstream tag as a side effect of other work.
 - **Verify JS/CSS/Types:** `./scripts/agent-run.sh npm run lint && ./scripts/agent-run.sh npm run test:unit` (build assets with `./scripts/agent-run.sh npm run build` when touching `web/src/`).
 - **E2E (Playwright, via `scripts/run-e2e.mjs`):** `npm run e2e` (stable, chromium), `npm run e2e:fast`, `npm run e2e:postgres`, `npm run e2e:cross-browser`; run locally with `./scripts/agent-run.sh npm run <script>`.
 - **Explore in 1 turn:** `./scripts/agent-explore.sh [pattern] [path]` or LSP tools (`gopls` / `tsserver`).
